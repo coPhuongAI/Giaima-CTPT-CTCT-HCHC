@@ -1003,7 +1003,7 @@
       showFillPalette: false
     };
 
-    function createFreshPlayerState(name, colorIndex, teamNumber) {
+    function createFreshPlayerState(name, colorIndex, teamNumber, fullName = '', className = '') {
       const questionOrder = QUESTION_BANK.map(q => q.id);
       const shuffledOptions = {};
       QUESTION_BANK.forEach(q => {
@@ -1020,9 +1020,13 @@
 
       return {
         name,
+        fullName: fullName || name,
+        className: className || '',
+        startTime: new Date().toLocaleString('vi-VN'),
         colorIndex,
         teamNumber,
         score: 0,
+        scoreBeforeHint: 0,
         firstTryCount: 0,
         secondTryCount: 0,
         wrongCount: 0,
@@ -1031,7 +1035,7 @@
         completed: false,
         questionOrder,
         shuffledOptions,
-        records: {} // qId -> { status, attempts, earned, maxPoints, draft, lockedItems, feedback, isCorrect }
+        records: {} // qId -> { status, attempts, earned, earnedBeforeHint, maxPoints, draft, lockedItems, feedback, isCorrect }
       };
     }
 
@@ -1112,12 +1116,13 @@
       if (q.type === 'fill') return { value: '' };
       if (q.type === 'tf') return { value: null };
       if (q.type === 'multi') return { selected: [] };
-      if (q.type === 'group_duplicate') return { groups: { A: 1, B: 1, C: 2, D: 3, E: 3 }, count: '' };
+      if (q.type === 'group_duplicate') return { groups: { A: null, B: null, C: null, D: null, E: null }, count: '' };
       return {};
     }
 
     function recalcPlayerTotals(player) {
       let score = 0;
+      let scoreBeforeHint = 0;
       let firstTry = 0;
       let secondTry = 0;
       let wrong = 0;
@@ -1126,6 +1131,7 @@
         const r = player.records[qId];
         if (!r) return;
         score += Number(r.earned || 0);
+        scoreBeforeHint += Number(r.earnedBeforeHint || 0);
         if (r.status === 'completed') {
           if (r.earned >= r.maxPoints - 1e-6) {
             firstTry++;
@@ -1138,6 +1144,7 @@
       });
 
       player.score = Math.round(score * 1000) / 1000;
+      player.scoreBeforeHint = Math.round(scoreBeforeHint * 1000) / 1000;
       player.firstTryCount = firstTry;
       player.secondTryCount = secondTry;
       player.wrongCount = wrong;
@@ -1162,47 +1169,48 @@
     }
 
     function getRankInfo(score) {
-      if (score >= 90) return { label: 'CHUYÊN GIA HÓA HỌC HỮU CƠ', badge: 'bg-emerald-200 text-emerald-950 border-emerald-500' };
-      if (score >= 75) return { label: 'NHÀ HÓA HỌC TÀI NĂNG', badge: 'bg-sky-200 text-sky-950 border-sky-500' };
-      if (score >= 60) return { label: 'NHÀ NGHIÊN CỨU TRIỂN VỌNG', badge: 'bg-amber-200 text-amber-950 border-amber-500' };
-      if (score >= 40) return { label: 'NHÀ HÓA HỌC ĐANG TIẾN BỘ', badge: 'bg-orange-200 text-orange-950 border-orange-500' };
-      return { label: 'TIẾP TỤC KHÁM PHÁ – EM SẼ LÀM ĐƯỢC!', badge: 'bg-rose-200 text-rose-950 border-rose-500' };
+      if (score >= 90) return { label: 'Xuất sắc', badge: 'bg-emerald-200 text-emerald-950 border-emerald-500' };
+      if (score >= 80) return { label: 'Tốt', badge: 'bg-sky-200 text-sky-950 border-sky-500' };
+      if (score >= 65) return { label: 'Khá', badge: 'bg-amber-200 text-amber-950 border-amber-500' };
+      if (score >= 50) return { label: 'Đạt', badge: 'bg-orange-200 text-orange-950 border-orange-500' };
+      return { label: 'Cần cải thiện', badge: 'bg-rose-200 text-rose-950 border-rose-500' };
     }
 
-    // =========================================================================
-    // 4. TOAST & MODAL (HƯỚNG DẪN, SỔ TAY, SƠ ĐỒ MẠCH NHÁNH)
-    // =========================================================================
-    function showToast(msg, type = 'warn') {
+    function showToast(message, type = 'warning') {
       const container = document.getElementById('toast-container');
-      const div = document.createElement('div');
-      const bg = type === 'success' ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white';
-      div.className = `${bg} px-4 py-3 rounded-2xl shadow-lg font-bold text-sm pointer-events-auto transition-all duration-300`;
-      div.textContent = msg;
-      container.appendChild(div);
+      if (!container) return;
+      const toast = document.createElement('div');
+      const colorClass =
+        type === 'success'
+          ? 'bg-emerald-600 text-white border-emerald-700'
+          : 'bg-slate-900 text-[#FFE29A] border-amber-400';
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg border-2 font-bold text-sm transition-all duration-300 ${colorClass}`;
+      toast.textContent = message;
+      container.appendChild(toast);
       setTimeout(() => {
-        div.style.opacity = '0';
-        setTimeout(() => div.remove(), 300);
-      }, 2800);
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
     }
 
     function openModal(title, bodyHTML) {
       const root = document.getElementById('modal-root');
-      root.classList.remove('hidden');
-      root.classList.add('flex');
+      if (!root) return;
       root.innerHTML = `
-        <div class="bg-white rounded-3xl shadow-2xl border-4 border-amber-300 w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
-          <div class="flex items-center justify-between px-5 py-4 bg-[#FFE29A] border-b-2 border-amber-300">
+        <div class="w-full max-w-2xl max-h-[85vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border-4 border-amber-200 p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between gap-3 pb-3 border-b border-amber-100">
             <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">${escapeHTML(title)}</h3>
-            <button onclick="closeModal()" class="lab-btn w-9 h-9 rounded-full bg-white text-slate-800 font-extrabold text-lg border border-slate-300 flex items-center justify-center">×</button>
+            <button onclick="closeModal()" class="lab-btn w-9 h-9 rounded-full bg-rose-100 text-rose-800 font-extrabold text-lg flex items-center justify-center border border-rose-300">×</button>
           </div>
-          <div class="p-5 overflow-y-auto text-sm sm:text-base text-slate-800 leading-relaxed space-y-4">
-            ${bodyHTML}
-          </div>
-          <div class="px-5 py-3 bg-amber-50 border-t border-amber-200 flex justify-end">
-            <button onclick="closeModal()" class="lab-btn px-5 py-2 rounded-xl bg-slate-900 text-white font-bold text-sm">Đóng</button>
+          <div class="space-y-3 text-slate-800 text-sm sm:text-base">${bodyHTML}</div>
+          <div class="pt-3 border-t border-amber-100 flex justify-end">
+            <button onclick="closeModal()" class="lab-btn px-5 py-2 rounded-xl bg-slate-900 text-[#FFE29A] font-extrabold text-sm">Đóng</button>
           </div>
         </div>
       `;
+      root.classList.remove('hidden');
+      root.classList.add('flex');
     }
 
     function closeModal() {
@@ -1307,12 +1315,10 @@
     // =========================================================================
     function startNewSession() {
       if (AppState.mode === 'single') {
-        if (!AppState.singleName.trim()) {
-          showToast('Em vui lòng nhập đầy đủ Họ và tên trước khi bắt đầu!');
-          return;
-        }
-        if (!AppState.singleClass.trim()) {
-          showToast('Em vui lòng nhập Lớp trước khi bắt đầu!');
+        const fName = AppState.singleName.trim();
+        const cName = AppState.singleClass.trim();
+        if (!fName || !cName) {
+          showToast('Em hãy nhập đầy đủ Họ và tên và Lớp trước khi bắt đầu!');
           return;
         }
       }
@@ -1320,12 +1326,14 @@
       AppState.retryMode = false;
       AppState.players = [];
       if (AppState.mode === 'single') {
-        const name = `${AppState.singleName.trim()} (${AppState.singleClass.trim()})`;
-        AppState.players.push(createFreshPlayerState(name, 0, 1));
+        const fName = AppState.singleName.trim();
+        const cName = AppState.singleClass.trim();
+        const name = `${fName} (${cName})`;
+        AppState.players.push(createFreshPlayerState(name, 0, 1, fName, cName));
       } else {
         for (let i = 0; i < AppState.teamCount; i++) {
           const tName = (AppState.teamNames[i] || `Đội ${i + 1}`).trim();
-          AppState.players.push(createFreshPlayerState(tName, i % TEAM_COLORS.length, i + 1));
+          AppState.players.push(createFreshPlayerState(tName, i % TEAM_COLORS.length, i + 1, tName, 'Nhóm'));
         }
       }
       AppState.currentPlayerIndex = 0;
@@ -1633,6 +1641,11 @@
       else if (q.type === 'group_duplicate') {
         const groups = rec.draft.groups || {};
         const countVal = String(rec.draft.count ?? '').trim();
+        if (q.cards.some(c => groups[c.id] === null || groups[c.id] === undefined)) {
+          rec.attempts--;
+          showToast('Em hãy chọn nhóm cho tất cả 5 thẻ trước khi kiểm tra!');
+          return;
+        }
         if (!countVal) {
           rec.attempts--;
           showToast('Em hãy điền số lượng chất khác nhau trước khi kiểm tra!');
@@ -1682,6 +1695,9 @@
       }
 
       if (!AppState.retryMode) {
+        if (isFirstAttempt) {
+          rec.earnedBeforeHint = Math.round(earnedThisCheck * 1000) / 1000;
+        }
         rec.earned = Math.round(earnedThisCheck * 1000) / 1000;
         recalcPlayerTotals(player);
       }
@@ -1740,13 +1756,17 @@
 
     function sendResultToGoogleSheet(player) {
       if (!GOOGLE_SHEET_URL || GOOGLE_SHEET_URL.trim() === '') return;
+      const totalQ = player.questionOrder.length;
+      const correctQ = player.firstTryCount + player.secondTryCount;
+      const durationMin = Math.round((player.elapsedSeconds / 60) * 100) / 100;
       const payload = {
-        name: player.name,
-        score: formatScore(player.score),
-        firstTry: player.firstTryCount,
-        secondTry: player.secondTryCount,
-        wrong: player.wrongCount,
-        elapsedSeconds: player.elapsedSeconds,
+        startTime: player.startTime || new Date().toLocaleString('vi-VN'),
+        fullName: player.fullName || player.name,
+        className: player.className || '',
+        scoreBeforeHint: formatScore(player.scoreBeforeHint || 0),
+        scoreAfterHint: formatScore(player.score || 0),
+        correctRatio: `${correctQ}/${totalQ}`,
+        durationMinutes: durationMin,
         rank: getRankInfo(player.score).label
       };
       fetch(GOOGLE_SHEET_URL.trim(), {
@@ -2013,7 +2033,7 @@
                   ${escapeHTML(q.stageName)} • Tối đa ${formatScore(q.maxPoints)}đ
                 </div>
                 <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900">
-                  ${AppState.retryMode ? '[LUYỆN LẠI] ' : ''}${escapeHTML(q.title)}
+                  ${AppState.retryMode ? '[LUYỆN LẠI] ' : ''}${formatChemHTML(q.title)}
                 </h2>
               </div>
               <div class="flex items-center gap-2">
@@ -2448,7 +2468,7 @@
               <h3 class="text-lg font-extrabold text-rose-900">Danh sách câu cần ôn tập lại (${wrongList.length})</h3>
               ${wrongList.map(q => `
                 <div class="p-4 rounded-2xl bg-rose-50/60 border border-rose-200 space-y-1">
-                  <div class="font-extrabold text-slate-900">${escapeHTML(q.stageName)} — ${escapeHTML(q.title)} (${formatScore(player.records[q.id]?.earned || 0)}/${q.maxPoints}đ)</div>
+                  <div class="font-extrabold text-slate-900">${escapeHTML(q.stageName)} — ${formatChemHTML(q.title)} (${formatScore(player.records[q.id]?.earned || 0)}/${q.maxPoints}đ)</div>
                   <div class="text-sm font-medium text-slate-700">${formatChemHTML(q.explanation || '')}</div>
                 </div>
               `).join('')}

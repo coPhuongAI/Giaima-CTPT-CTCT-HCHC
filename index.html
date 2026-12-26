@@ -1,0 +1,2508 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GIẢI MÃ CTPT, CTCT HỢP CHẤT HỮU CƠ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-cream: #FFF8E8;
+      --green: #A8DFB0;
+      --blue: #A9D8F5;
+      --yellow: #FFE29A;
+      --orange: #FFC28B;
+      --pink: #F7B9D0;
+      --purple: #D6C1F4;
+      --ink: #1E293B;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-cream);
+      color: var(--ink);
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(#e5d5b5 1px, transparent 1px),
+        radial-gradient(#e5d5b5 1px, transparent 1px);
+      background-size: 28px 28px;
+      background-position: 0 0, 14px 14px;
+    }
+
+    /* Nút bấm nổi nhẹ khi di chuột */
+    .lab-btn {
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+    }
+    .lab-btn:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 8px 18px rgba(30, 41, 59, 0.14);
+    }
+    .lab-btn:active:not(:disabled) {
+      transform: translateY(0) scale(0.99);
+    }
+    .lab-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Thẻ câu hỏi / lựa chọn */
+    .lab-card {
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+    }
+    .lab-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(30, 41, 59, 0.1);
+    }
+
+    /* Đảm bảo không ngắt dòng giữa các nguyên tử trong cùng một công thức */
+    .chem-formula {
+      white-space: nowrap;
+      display: inline-block;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+    }
+    .chem-formula sub {
+      font-size: 0.72em;
+      line-height: 0;
+      position: relative;
+      vertical-align: baseline;
+      bottom: -0.22em;
+      font-weight: 700;
+    }
+
+    /* Hiệu ứng phát sáng đúng */
+    @keyframes glowGreen {
+      0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
+      50% { box-shadow: 0 0 0 12px rgba(34, 197, 94, 0.18); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+    .correct-glow {
+      animation: glowGreen 0.9s ease-out;
+      border-color: #16a34a !important;
+      background-color: #dcfce7 !important;
+    }
+
+    /* Hiệu ứng rung nhẹ khi sai */
+    @keyframes shakeSoft {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .wrong-shake {
+      animation: shakeSoft 0.42s ease-in-out;
+      border-color: #ea580c !important;
+      background-color: #ffedd5 !important;
+    }
+
+    /* Thanh cuộn gọn nhẹ */
+    ::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.04);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(30, 41, 59, 0.22);
+      border-radius: 999px;
+    }
+
+    /* Khi in kết quả */
+    @media print {
+      body {
+        background: #fff !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-break {
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="text-slate-900">
+  <!-- Vùng hiển thị chính -->
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <!-- Toast thông báo (thay thế alert) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modal Container -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-slate-900/55 backdrop-blur-sm no-print"></div>
+
+  <script>
+    // =========================================================================
+    // 1. DỮ LIỆU HÓA HỌC & NGÂN HÀNG CÂU HỎI (100 ĐIỂM - 6 CHẶNG)
+    // =========================================================================
+
+    const TEAM_COLORS = [
+      { name: 'Xanh lục', bg: '#A8DFB0', border: '#15803d', text: '#052e16' },
+      { name: 'Xanh lam', bg: '#A9D8F5', border: '#0369a1', text: '#082f49' },
+      { name: 'Vàng', bg: '#FFE29A', border: '#b45309', text: '#451a03' },
+      { name: 'Cam', bg: '#FFC28B', border: '#c2410c', text: '#431407' },
+      { name: 'Hồng', bg: '#F7B9D0', border: '#be185d', text: '#500724' },
+      { name: 'Tím', bg: '#D6C1F4', border: '#6d28d9', text: '#2e1065' }
+    ];
+
+    const STAGE_INFO = [
+      { num: 1, name: 'Tìm đúng phân tử', short: 'Chặng 1', maxPoints: 15, color: '#A8DFB0' },
+      { num: 2, name: 'Phân loại hợp chất', short: 'Chặng 2', maxPoints: 15, color: '#A9D8F5' },
+      { num: 3, name: 'Lắp ráp phân tử', short: 'Chặng 3', maxPoints: 20, color: '#FFE29A' },
+      { num: 4, name: 'Thám tử hóa học', short: 'Chặng 4', maxPoints: 15, color: '#FFC28B' },
+      { num: 5, name: 'Truy tìm bằng chứng', short: 'Chặng 5', maxPoints: 15, color: '#F7B9D0' },
+      { num: 6, name: 'Chinh phục đồng phân', short: 'Chặng 6', maxPoints: 20, color: '#D6C1F4' }
+    ];
+
+    // Sơ đồ SVG chuẩn hóa trị cho các công thức mạch nhánh
+    const BRANCH_STRUCTURES = {
+      'CH3–CH(CH3)–CH3': {
+        label: 'CH₃–CH(CH₃)–CH₃ (C₄H₁₀ – mạch nhánh)',
+        svg: `
+          <svg viewBox="0 0 320 145" class="w-full max-w-sm mx-auto" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="312" height="137" rx="16" fill="#FFF8E8" stroke="#CBD5E1" stroke-width="2"/>
+            <line x1="88" y1="50" x2="132" y2="50" stroke="#1E293B" stroke-width="3.2" stroke-linecap="round"/>
+            <line x1="188" y1="50" x2="232" y2="50" stroke="#1E293B" stroke-width="3.2" stroke-linecap="round"/>
+            <line x1="160" y1="68" x2="160" y2="96" stroke="#0F766E" stroke-width="3.2" stroke-linecap="round"/>
+            <text x="60" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="15">3</tspan></text>
+            <text x="160" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#0F766E">CH</text>
+            <text x="260" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="15">3</tspan></text>
+            <text x="160" y="120" text-anchor="middle" font-size="22" font-weight="800" fill="#B45309">CH<tspan dy="5" font-size="15">3</tspan></text>
+          </svg>`
+      },
+      'CH3–CH(Cl)–CH3': {
+        label: 'CH₃–CH(Cl)–CH₃ (C₃H₇Cl – nhánh Cl ở C giữa)',
+        svg: `
+          <svg viewBox="0 0 320 145" class="w-full max-w-sm mx-auto" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="312" height="137" rx="16" fill="#FFF8E8" stroke="#CBD5E1" stroke-width="2"/>
+            <line x1="88" y1="50" x2="132" y2="50" stroke="#1E293B" stroke-width="3.2" stroke-linecap="round"/>
+            <line x1="188" y1="50" x2="232" y2="50" stroke="#1E293B" stroke-width="3.2" stroke-linecap="round"/>
+            <line x1="160" y1="68" x2="160" y2="96" stroke="#15803D" stroke-width="3.2" stroke-linecap="round"/>
+            <text x="60" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="15">3</tspan></text>
+            <text x="160" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#0F766E">CH</text>
+            <text x="260" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="15">3</tspan></text>
+            <text x="160" y="120" text-anchor="middle" font-size="22" font-weight="800" fill="#15803D">Cl</text>
+          </svg>`
+      },
+      'CH3–CH(Br)–CH3': {
+        label: 'CH₃–CH(Br)–CH₃ (C₃H₇Br – nhánh Br ở C giữa)',
+        svg: `
+          <svg viewBox="0 0 320 145" class="w-full max-w-sm mx-auto" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="312" height="137" rx="16" fill="#FFF8E8" stroke="#CBD5E1" stroke-width="2"/>
+            <line x1="88" y1="50" x2="132" y2="50" stroke="#1E293B" stroke-width="3.2" stroke-linecap="round"/>
+            <line x1="188" y1="50" x2="232" y2="50" stroke="#1E293B" stroke-width="3.2" stroke-linecap="round"/>
+            <line x1="160" y1="68" x2="160" y2="96" stroke="#9A3412" stroke-width="3.2" stroke-linecap="round"/>
+            <text x="60" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="15">3</tspan></text>
+            <text x="160" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#0F766E">CH</text>
+            <text x="260" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="15">3</tspan></text>
+            <text x="160" y="120" text-anchor="middle" font-size="22" font-weight="800" fill="#9A3412">Br</text>
+          </svg>`
+      },
+      'CH3–CH(OH)–CH3': {
+        label: 'CH₃–CH(OH)–CH₃ (C₃H₈O – nhóm –OH ở C giữa)',
+        svg: `
+          <svg viewBox="0 0 320 145" class="w-full max-w-sm mx-auto" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="312" height="137" rx="16" fill="#FFF8E8" stroke="#CBD5E1" stroke-width="2"/>
+            <line x1="88" y1="50" x2="132" y2="50" stroke="#1E293B" stroke-width="3.2" stroke-linecap="round"/>
+            <line x1="188" y1="50" x2="232" y2="50" stroke="#1E293B" stroke-width="3.2" stroke-linecap="round"/>
+            <line x1="160" y1="68" x2="160" y2="96" stroke="#BE123C" stroke-width="3.2" stroke-linecap="round"/>
+            <text x="60" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="15">3</tspan></text>
+            <text x="160" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#0F766E">CH</text>
+            <text x="260" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="15">3</tspan></text>
+            <text x="160" y="120" text-anchor="middle" font-size="22" font-weight="800" fill="#BE123C">OH</text>
+          </svg>`
+      },
+      'CH2=C(CH3)2': {
+        label: 'CH₂=C(CH₃)₂ (C₄H₈ – mạch nhánh, 1 liên kết đôi)',
+        svg: `
+          <svg viewBox="0 0 320 155" class="w-full max-w-sm mx-auto" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="312" height="147" rx="16" fill="#FFF8E8" stroke="#CBD5E1" stroke-width="2"/>
+            <line x1="100" y1="48" x2="146" y2="48" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+            <line x1="100" y1="57" x2="146" y2="57" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+            <line x1="184" y1="52" x2="232" y2="52" stroke="#1E293B" stroke-width="3.2" stroke-linecap="round"/>
+            <line x1="165" y1="70" x2="165" y2="100" stroke="#B45309" stroke-width="3.2" stroke-linecap="round"/>
+            <text x="68" y="60" text-anchor="middle" font-size="22" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="15">2</tspan></text>
+            <text x="165" y="60" text-anchor="middle" font-size="22" font-weight="800" fill="#0F766E">C</text>
+            <text x="262" y="60" text-anchor="middle" font-size="22" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="15">3</tspan></text>
+            <text x="165" y="126" text-anchor="middle" font-size="22" font-weight="800" fill="#B45309">CH<tspan dy="5" font-size="15">3</tspan></text>
+          </svg>`
+      },
+      'CH3–CH(Cl)–CH2–CH3': {
+        label: 'CH₃–CH(Cl)–CH₂–CH₃ (C₄H₉Cl)',
+        svg: `
+          <svg viewBox="0 0 380 145" class="w-full max-w-md mx-auto" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="372" height="137" rx="16" fill="#FFF8E8" stroke="#CBD5E1" stroke-width="2"/>
+            <line x1="76" y1="50" x2="114" y2="50" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="164" y1="50" x2="202" y2="50" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="258" y1="50" x2="296" y2="50" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="139" y1="68" x2="139" y2="96" stroke="#15803D" stroke-width="3.2"/>
+            <text x="50" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="14">3</tspan></text>
+            <text x="139" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#0F766E">CH</text>
+            <text x="230" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="14">2</tspan></text>
+            <text x="326" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="14">3</tspan></text>
+            <text x="139" y="120" text-anchor="middle" font-size="21" font-weight="800" fill="#15803D">Cl</text>
+          </svg>`
+      },
+      '(CH3)2CH–CH2–Cl': {
+        label: '(CH₃)₂CH–CH₂–Cl (C₄H₉Cl – mạch nhánh)',
+        svg: `
+          <svg viewBox="0 0 380 145" class="w-full max-w-md mx-auto" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="372" height="137" rx="16" fill="#FFF8E8" stroke="#CBD5E1" stroke-width="2"/>
+            <line x1="80" y1="50" x2="118" y2="50" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="168" y1="50" x2="206" y2="50" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="262" y1="50" x2="302" y2="50" stroke="#15803D" stroke-width="3.2"/>
+            <line x1="143" y1="68" x2="143" y2="96" stroke="#B45309" stroke-width="3.2"/>
+            <text x="54" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="14">3</tspan></text>
+            <text x="143" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#0F766E">CH</text>
+            <text x="234" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="14">2</tspan></text>
+            <text x="326" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#15803D">Cl</text>
+            <text x="143" y="120" text-anchor="middle" font-size="21" font-weight="800" fill="#B45309">CH<tspan dy="5" font-size="14">3</tspan></text>
+          </svg>`
+      },
+      '(CH3)3C–Cl': {
+        label: '(CH₃)₃C–Cl (C₄H₉Cl – 3 nhánh CH₃)',
+        svg: `
+          <svg viewBox="0 0 320 185" class="w-full max-w-sm mx-auto" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="312" height="177" rx="16" fill="#FFF8E8" stroke="#CBD5E1" stroke-width="2"/>
+            <line x1="92" y1="92" x2="136" y2="92" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="184" y1="92" x2="228" y2="92" stroke="#15803D" stroke-width="3.2"/>
+            <line x1="160" y1="42" x2="160" y2="70" stroke="#B45309" stroke-width="3.2"/>
+            <line x1="160" y1="112" x2="160" y2="140" stroke="#B45309" stroke-width="3.2"/>
+            <text x="160" y="34" text-anchor="middle" font-size="21" font-weight="800" fill="#B45309">CH<tspan dy="5" font-size="14">3</tspan></text>
+            <text x="64" y="99" text-anchor="middle" font-size="21" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="14">3</tspan></text>
+            <text x="160" y="99" text-anchor="middle" font-size="22" font-weight="800" fill="#0F766E">C</text>
+            <text x="252" y="99" text-anchor="middle" font-size="21" font-weight="800" fill="#15803D">Cl</text>
+            <text x="160" y="164" text-anchor="middle" font-size="21" font-weight="800" fill="#B45309">CH<tspan dy="5" font-size="14">3</tspan></text>
+          </svg>`
+      },
+      'CH3–CH(OH)–CH2–CH3': {
+        label: 'CH₃–CH(OH)–CH₂–CH₃ (C₄H₁₀O)',
+        svg: `
+          <svg viewBox="0 0 380 145" class="w-full max-w-md mx-auto" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="372" height="137" rx="16" fill="#FFF8E8" stroke="#CBD5E1" stroke-width="2"/>
+            <line x1="76" y1="50" x2="114" y2="50" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="164" y1="50" x2="202" y2="50" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="258" y1="50" x2="296" y2="50" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="139" y1="68" x2="139" y2="96" stroke="#BE123C" stroke-width="3.2"/>
+            <text x="50" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="14">3</tspan></text>
+            <text x="139" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#0F766E">CH</text>
+            <text x="230" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="14">2</tspan></text>
+            <text x="326" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="14">3</tspan></text>
+            <text x="139" y="120" text-anchor="middle" font-size="21" font-weight="800" fill="#BE123C">OH</text>
+          </svg>`
+      },
+      '(CH3)2CH–CH2–OH': {
+        label: '(CH₃)₂CH–CH₂–OH (C₄H₁₀O)',
+        svg: `
+          <svg viewBox="0 0 380 145" class="w-full max-w-md mx-auto" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="372" height="137" rx="16" fill="#FFF8E8" stroke="#CBD5E1" stroke-width="2"/>
+            <line x1="80" y1="50" x2="118" y2="50" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="168" y1="50" x2="206" y2="50" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="262" y1="50" x2="300" y2="50" stroke="#BE123C" stroke-width="3.2"/>
+            <line x1="143" y1="68" x2="143" y2="96" stroke="#B45309" stroke-width="3.2"/>
+            <text x="54" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="14">3</tspan></text>
+            <text x="143" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#0F766E">CH</text>
+            <text x="234" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="14">2</tspan></text>
+            <text x="328" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#BE123C">OH</text>
+            <text x="143" y="120" text-anchor="middle" font-size="21" font-weight="800" fill="#B45309">CH<tspan dy="5" font-size="14">3</tspan></text>
+          </svg>`
+      },
+      '(CH3)3C–OH': {
+        label: '(CH₃)₃C–OH (C₄H₁₀O)',
+        svg: `
+          <svg viewBox="0 0 320 185" class="w-full max-w-sm mx-auto" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="312" height="177" rx="16" fill="#FFF8E8" stroke="#CBD5E1" stroke-width="2"/>
+            <line x1="92" y1="92" x2="136" y2="92" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="184" y1="92" x2="224" y2="92" stroke="#BE123C" stroke-width="3.2"/>
+            <line x1="160" y1="42" x2="160" y2="70" stroke="#B45309" stroke-width="3.2"/>
+            <line x1="160" y1="112" x2="160" y2="140" stroke="#B45309" stroke-width="3.2"/>
+            <text x="160" y="34" text-anchor="middle" font-size="21" font-weight="800" fill="#B45309">CH<tspan dy="5" font-size="14">3</tspan></text>
+            <text x="64" y="99" text-anchor="middle" font-size="21" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="14">3</tspan></text>
+            <text x="160" y="99" text-anchor="middle" font-size="22" font-weight="800" fill="#0F766E">C</text>
+            <text x="252" y="99" text-anchor="middle" font-size="21" font-weight="800" fill="#BE123C">OH</text>
+            <text x="160" y="164" text-anchor="middle" font-size="21" font-weight="800" fill="#B45309">CH<tspan dy="5" font-size="14">3</tspan></text>
+          </svg>`
+      },
+      'CH3–O–CH(CH3)2': {
+        label: 'CH₃–O–CH(CH₃)₂ (C₄H₁₀O)',
+        svg: `
+          <svg viewBox="0 0 360 145" class="w-full max-w-md mx-auto" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="352" height="137" rx="16" fill="#FFF8E8" stroke="#CBD5E1" stroke-width="2"/>
+            <line x1="80" y1="50" x2="122" y2="50" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="158" y1="50" x2="196" y2="50" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="246" y1="50" x2="284" y2="50" stroke="#1E293B" stroke-width="3.2"/>
+            <line x1="221" y1="68" x2="221" y2="96" stroke="#B45309" stroke-width="3.2"/>
+            <text x="54" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="14">3</tspan></text>
+            <text x="140" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#BE123C">O</text>
+            <text x="221" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#0F766E">CH</text>
+            <text x="312" y="57" text-anchor="middle" font-size="21" font-weight="800" fill="#1E293B">CH<tspan dy="5" font-size="14">3</tspan></text>
+            <text x="221" y="120" text-anchor="middle" font-size="21" font-weight="800" fill="#B45309">CH<tspan dy="5" font-size="14">3</tspan></text>
+          </svg>`
+      }
+    };
+
+    // Ngân hàng câu hỏi đầy đủ - tổng cộng 100 điểm
+    const QUESTION_BANK = [
+      // ===================== CHẶNG 1 (15 ĐIỂM) =====================
+      {
+        id: 'S1_1',
+        stage: 1,
+        stageName: 'CHẶNG 1. TÌM ĐÚNG PHÂN TỬ',
+        title: 'Màn 1.1: Hydrocarbon (5 cặp)',
+        type: 'match',
+        maxPoints: 7.5,
+        prompt: 'Hãy nối mỗi công thức phân tử ở cột A với công thức cấu tạo thu gọn phù hợp ở cột B.',
+        noteAfter: 'Lưu ý: Một công thức phân tử có thể có nhiều công thức cấu tạo khác nhau. Các cặp trên là những ví dụ phù hợp với các thẻ đang có.',
+        pairs: [
+          {
+            id: 'p1', left: 'CH4', right: 'CH4', points: 1.5,
+            hint: 'Phân tử chỉ có một nguyên tử carbon.',
+            explanation: 'Trong methane, một nguyên tử C tạo bốn liên kết đơn với bốn nguyên tử H. Công thức thu gọn được viết là CH4.'
+          },
+          {
+            id: 'p2', left: 'C2H6', right: 'CH3–CH3', points: 1.5,
+            hint: 'Hai nguyên tử C liên kết với nhau bằng một liên kết đơn.',
+            explanation: 'Mỗi C còn liên kết với ba H nên tổng cộng có sáu H.'
+          },
+          {
+            id: 'p3', left: 'C2H4', right: 'CH2=CH2', points: 1.5,
+            hint: 'Hai nguyên tử C cần tạo liên kết đôi.',
+            explanation: 'Mỗi C dùng hai đơn vị hóa trị để liên kết với C còn lại và hai đơn vị hóa trị để liên kết với H.'
+          },
+          {
+            id: 'p4', left: 'C2H2', right: 'HC≡CH', points: 1.5,
+            hint: 'Mỗi nguyên tử C chỉ liên kết với một H.',
+            explanation: 'Hai nguyên tử C tạo liên kết ba, mỗi C còn một liên kết với H.'
+          },
+          {
+            id: 'p5', left: 'C3H8', right: 'CH3–CH2–CH3', points: 1.5,
+            hint: 'Trong mạch ba carbon chỉ có liên kết đơn, hai C ở đầu mạch có số H giống nhau.',
+            explanation: 'Tổng số H bằng 3 + 2 + 3 = 8.'
+          }
+        ]
+      },
+      {
+        id: 'S1_2',
+        stage: 1,
+        stageName: 'CHẶNG 1. TÌM ĐÚNG PHÂN TỬ',
+        title: 'Màn 1.2: Dẫn xuất của hydrocarbon (5 cặp)',
+        type: 'match',
+        maxPoints: 7.5,
+        prompt: 'Hãy nối mỗi công thức phân tử ở cột A với công thức cấu tạo thu gọn phù hợp ở cột B.',
+        noteAfter: 'Lưu ý: Một công thức phân tử có thể có nhiều công thức cấu tạo khác nhau. Các cặp trên là những ví dụ phù hợp với các thẻ đang có.',
+        pairs: [
+          {
+            id: 'p6', left: 'CH3Cl', right: 'CH3–Cl', points: 1.5,
+            hint: 'Thay một H của CH4 bằng Cl.',
+            explanation: 'Cl hóa trị I nên thay thế được một H.'
+          },
+          {
+            id: 'p7', left: 'C2H5Br', right: 'CH3–CH2–Br', points: 1.5,
+            hint: 'Phân tử có hai C và một Br.',
+            explanation: 'Thay một H của C2H6 bằng Br thu được C2H5Br.'
+          },
+          {
+            id: 'p8', left: 'CH4O', right: 'CH3–OH', points: 1.5,
+            hint: 'Oxygen có hóa trị II và phân tử chỉ có một C.',
+            explanation: 'O liên kết với một C và một H. Tổng số H là 3 + 1 = 4.'
+          },
+          {
+            id: 'p9', left: 'C2H6O', right: 'CH3–CH2–OH', points: 1.5,
+            hint: 'Tính cả H trong nhóm –OH.',
+            explanation: 'Phân tử có 2 C, 6 H và 1 O.'
+          },
+          {
+            id: 'p10', left: 'C3H8O', right: 'CH3–O–CH2–CH3', points: 1.5,
+            hint: 'Nguyên tử O có thể nằm giữa hai nguyên tử C.',
+            explanation: 'Phân tử có 3 C, 8 H và 1 O. O tạo hai liên kết đơn với hai C.'
+          }
+        ]
+      },
+
+      // ===================== CHẶNG 2 (15 ĐIỂM) =====================
+      {
+        id: 'S2_1',
+        stage: 2,
+        stageName: 'CHẶNG 2. PHÂN LOẠI HỢP CHẤT',
+        title: 'Nhiệm vụ 2.1: Phân loại theo thành phần nguyên tố',
+        type: 'classify',
+        maxPoints: 9,
+        prompt: 'Hãy đưa từng công thức cấu tạo vào đúng nhóm hợp chất dựa trên thành phần nguyên tố.',
+        zones: [
+          { id: 'A', title: 'Vùng A. Hydrocarbon', color: '#A8DFB0' },
+          { id: 'B', title: 'Vùng B. Dẫn xuất chứa Cl hoặc Br', color: '#A9D8F5' },
+          { id: 'C', title: 'Vùng C. Dẫn xuất chứa O', color: '#FFC28B' }
+        ],
+        hint: 'Quan sát các kí hiệu nguyên tố xuất hiện trong công thức. Hãy tìm xem ngoài C và H còn có nguyên tố nào khác.',
+        explanation: '• Hydrocarbon chỉ chứa C và H.\n• Các thẻ có Cl hoặc Br thuộc nhóm dẫn xuất chứa halogen đang xét.\n• Các thẻ có O thuộc nhóm dẫn xuất chứa oxygen đang xét.\n• O có thể nằm trong nhóm –OH hoặc nằm giữa hai nguyên tử C.',
+        cards: [
+          { id: 'c1', text: 'CH3–CH3', answer: 'A', points: 1, explain: 'Chỉ chứa C và H nên là hydrocarbon.' },
+          { id: 'c2', text: 'CH2=CH2', answer: 'A', points: 1, explain: 'Chỉ chứa C và H nên là hydrocarbon.' },
+          { id: 'c3', text: 'CH3–C≡CH', answer: 'A', points: 1, explain: 'Chỉ chứa C và H nên là hydrocarbon.' },
+          { id: 'c4', text: 'CH3–Cl', answer: 'B', points: 1, explain: 'Chứa nguyên tử Cl nên là dẫn xuất chứa halogen.' },
+          { id: 'c5', text: 'CH3–CH2–Br', answer: 'B', points: 1, explain: 'Chứa nguyên tử Br nên là dẫn xuất chứa halogen.' },
+          { id: 'c6', text: 'CH3–CH(Cl)–CH3', answer: 'B', points: 1, explain: 'Chứa nguyên tử Cl trong nhánh nên là dẫn xuất chứa halogen.' },
+          { id: 'c7', text: 'CH3–OH', answer: 'C', points: 1, explain: 'Chứa nguyên tử O (trong nhóm –OH) nên là dẫn xuất chứa O.' },
+          { id: 'c8', text: 'CH3–O–CH3', answer: 'C', points: 1, explain: 'Chứa nguyên tử O nằm giữa hai C nên là dẫn xuất chứa O.' },
+          { id: 'c9', text: 'CH3–CH2–CH2–OH', answer: 'C', points: 1, explain: 'Chứa nguyên tử O (trong nhóm –OH) nên là dẫn xuất chứa O.' }
+        ]
+      },
+      {
+        id: 'S2_2',
+        stage: 2,
+        stageName: 'CHẶNG 2. PHÂN LOẠI HỢP CHẤT',
+        title: 'Nhiệm vụ 2.2: Phân loại theo liên kết carbon',
+        type: 'classify',
+        maxPoints: 6,
+        prompt: 'Hãy phân loại các hydrocarbon mạch hở sau theo loại liên kết giữa các nguyên tử carbon.',
+        zones: [
+          { id: 'A', title: 'Vùng A. Chỉ có liên kết đơn', color: '#A8DFB0' },
+          { id: 'B', title: 'Vùng B. Có một liên kết đôi', color: '#FFE29A' },
+          { id: 'C', title: 'Vùng C. Có một liên kết ba', color: '#F7B9D0' }
+        ],
+        hint: 'Hãy quan sát số gạch nối giữa hai nguyên tử C. Chú ý không nhầm mạch nhánh với liên kết đôi.',
+        explanation: '• C–C là liên kết đơn.\n• C=C là liên kết đôi.\n• C≡C là liên kết ba.\n• Một phân tử có mạch nhánh vẫn có thể chỉ chứa các liên kết đơn.',
+        cards: [
+          { id: 'b1', text: 'CH3–CH2–CH3', answer: 'A', points: 1, explain: 'Các nguyên tử C chỉ nối với nhau bằng liên kết đơn.' },
+          { id: 'b2', text: 'CH3–CH(CH3)–CH3', answer: 'A', points: 1, explain: 'Có mạch nhánh nhưng tất cả đều là liên kết đơn C–C.' },
+          { id: 'b3', text: 'CH2=CH–CH3', answer: 'B', points: 1, explain: 'Có một liên kết đôi C=C.' },
+          { id: 'b4', text: 'CH3–CH=CH–CH3', answer: 'B', points: 1, explain: 'Có một liên kết đôi C=C ở giữa mạch.' },
+          { id: 'b5', text: 'HC≡CH', answer: 'C', points: 1, explain: 'Có một liên kết ba C≡C.' },
+          { id: 'b6', text: 'CH3–C≡C–CH3', answer: 'C', points: 1, explain: 'Có một liên kết ba C≡C ở giữa mạch.' }
+        ]
+      },
+
+      // ===================== CHẶNG 3 (20 ĐIỂM) =====================
+      {
+        id: 'S3_1',
+        stage: 3, stageName: 'CHẶNG 3. LẮP RÁP PHÂN TỬ', title: 'Câu 3.1',
+        type: 'fill', maxPoints: 2,
+        prompt: 'Hoàn thành công thức cấu tạo của C2H6:',
+        prefix: 'CH3 ', suffix: ' CH3',
+        pieces: ['–', '=', '≡'],
+        answer: '–',
+        hint: 'Mỗi C đã tạo ba liên kết với H.',
+        explanation: 'Mỗi C chỉ còn một đơn vị hóa trị để liên kết với C còn lại.'
+      },
+      {
+        id: 'S3_2',
+        stage: 3, stageName: 'CHẶNG 3. LẮP RÁP PHÂN TỬ', title: 'Câu 3.2',
+        type: 'fill', maxPoints: 2,
+        prompt: 'Hoàn thành công thức cấu tạo của C2H4:',
+        prefix: 'CH2 ', suffix: ' CH2',
+        pieces: ['–', '=', '≡'],
+        answer: '=',
+        hint: 'Mỗi C đã liên kết với hai H. Hãy xác định số đơn vị hóa trị còn lại.',
+        explanation: 'Hai C phải tạo liên kết đôi để mỗi C đủ hóa trị IV.'
+      },
+      {
+        id: 'S3_3',
+        stage: 3, stageName: 'CHẶNG 3. LẮP RÁP PHÂN TỬ', title: 'Câu 3.3',
+        type: 'fill', maxPoints: 2,
+        prompt: 'Hoàn thành công thức cấu tạo của C2H2:',
+        prefix: 'HC ', suffix: ' CH',
+        pieces: ['–', '=', '≡'],
+        answer: '≡',
+        hint: 'Mỗi C chỉ liên kết với một H.',
+        explanation: 'Mỗi C còn ba đơn vị hóa trị nên hai C tạo liên kết ba.'
+      },
+      {
+        id: 'S3_4',
+        stage: 3, stageName: 'CHẶNG 3. LẮP RÁP PHÂN TỬ', title: 'Câu 3.4',
+        type: 'fill', maxPoints: 2,
+        prompt: 'Hoàn thành công thức cấu tạo của C3H8:',
+        prefix: 'CH3–', suffix: '–CH3',
+        pieces: ['C', 'CH', 'CH2', 'CH3'],
+        answer: 'CH2',
+        hint: 'C ở giữa đã liên kết với hai C khác bằng hai liên kết đơn.',
+        explanation: 'C ở giữa còn hai đơn vị hóa trị để liên kết với hai H.'
+      },
+      {
+        id: 'S3_5',
+        stage: 3, stageName: 'CHẶNG 3. LẮP RÁP PHÂN TỬ', title: 'Câu 3.5',
+        type: 'fill', maxPoints: 2,
+        prompt: 'Hoàn thành công thức cấu tạo mạch hở của C3H6:',
+        prefix: 'CH2=CH–', suffix: '',
+        pieces: ['C', 'CH', 'CH2', 'CH3'],
+        answer: 'CH3',
+        hint: 'Nhóm cuối mạch liên kết với C đứng trước bằng một liên kết đơn.',
+        explanation: 'Carbon cuối mạch cần liên kết thêm với ba H.'
+      },
+      {
+        id: 'S3_6',
+        stage: 3, stageName: 'CHẶNG 3. LẮP RÁP PHÂN TỬ', title: 'Câu 3.6',
+        type: 'fill', maxPoints: 2,
+        prompt: 'Hoàn thành công thức cấu tạo mạch nhánh của C4H10:',
+        prefix: 'CH3–CH(', suffix: ')–CH3',
+        pieces: ['H', 'CH', 'CH2', 'CH3'],
+        answer: 'CH3',
+        hint: 'Đếm số C đã xuất hiện và so sánh với C4H10.',
+        explanation: 'Còn thiếu một nhóm CH3 liên kết với C ở giữa, tạo mạch nhánh.'
+      },
+      {
+        id: 'S3_7',
+        stage: 3, stageName: 'CHẶNG 3. LẮP RÁP PHÂN TỬ', title: 'Câu 3.7',
+        type: 'fill', maxPoints: 2,
+        prompt: 'Hoàn thành công thức cấu tạo của C2H5Cl:',
+        prefix: 'CH3–CH2–', suffix: '',
+        pieces: ['H', 'Cl', 'Br', 'OH'],
+        answer: 'Cl',
+        hint: 'Quan sát nguyên tố có trong công thức phân tử nhưng chưa xuất hiện trong công thức cấu tạo.',
+        explanation: 'Cl hóa trị I nên liên kết với C bằng một liên kết đơn.'
+      },
+      {
+        id: 'S3_8',
+        stage: 3, stageName: 'CHẶNG 3. LẮP RÁP PHÂN TỬ', title: 'Câu 3.8',
+        type: 'fill', maxPoints: 2,
+        prompt: 'Hoàn thành công thức cấu tạo của C3H7Br, biết Br gắn với C ở giữa mạch:',
+        prefix: 'CH3–CH(', suffix: ')–CH3',
+        pieces: ['Br', 'Cl', 'OH', 'CH3'],
+        answer: 'Br',
+        hint: 'Nguyên tử cần điền phải phù hợp với thành phần nguyên tố của C3H7Br.',
+        explanation: 'Br liên kết trực tiếp với C thứ hai trong mạch ba carbon.'
+      },
+      {
+        id: 'S3_9',
+        stage: 3, stageName: 'CHẶNG 3. LẮP RÁP PHÂN TỬ', title: 'Câu 3.9',
+        type: 'fill', maxPoints: 2,
+        prompt: 'Hoàn thành công thức cấu tạo của C2H6O, biết phân tử có nhóm –OH:',
+        prefix: 'CH3–CH2–', suffix: '',
+        pieces: ['O', 'OH', 'CH3', 'H'],
+        answer: 'OH',
+        hint: 'Oxygen cần tạo đủ hai liên kết đơn.',
+        explanation: 'O liên kết với một C và một H, tạo nhóm –OH.'
+      },
+      {
+        id: 'S3_10',
+        stage: 3, stageName: 'CHẶNG 3. LẮP RÁP PHÂN TỬ', title: 'Câu 3.10',
+        type: 'fill', maxPoints: 2,
+        prompt: 'Hoàn thành công thức cấu tạo của C2H6O, biết O nằm giữa hai nguyên tử C:',
+        prefix: 'CH3–', suffix: '–CH3',
+        pieces: ['O', 'OH', 'CH2', 'Cl'],
+        answer: 'O',
+        hint: 'Nguyên tử cần điền phải tạo được hai liên kết đơn.',
+        explanation: 'O có hóa trị II, liên kết với hai C để tạo CH3–O–CH3.',
+        specialCompare: {
+          title: 'Cùng công thức phân tử C2H6O nhưng có hai công thức cấu tạo khác nhau.',
+          formulas: ['CH3–CH2–OH', 'CH3–O–CH3']
+        }
+      },
+
+      // ===================== CHẶNG 4 (15 ĐIỂM) =====================
+      {
+        id: 'S4_1',
+        stage: 4, stageName: 'CHẶNG 4. THÁM TỬ HÓA HỌC', title: 'Nhận định 4.1',
+        type: 'tf', maxPoints: 1.5,
+        statement: 'Trong các hợp chất hữu cơ đang xét, carbon có hóa trị IV.',
+        answer: true,
+        hint: 'Quan sát số liên kết của C trong phân tử CH4.',
+        explanation: 'C tạo bốn đơn vị liên kết cộng hóa trị.'
+      },
+      {
+        id: 'S4_2',
+        stage: 4, stageName: 'CHẶNG 4. THÁM TỬ HÓA HỌC', title: 'Nhận định 4.2',
+        type: 'tf', maxPoints: 1.5,
+        statement: 'CH3–CH3 và CH2=CH2 có cùng công thức phân tử.',
+        answer: false,
+        hint: 'Hãy đếm tổng số nguyên tử H trong từng công thức.',
+        explanation: 'CH3–CH3 có công thức phân tử C2H6, còn CH2=CH2 có công thức phân tử C2H4.'
+      },
+      {
+        id: 'S4_3',
+        stage: 4, stageName: 'CHẶNG 4. THÁM TỬ HÓA HỌC', title: 'Nhận định 4.3',
+        type: 'tf', maxPoints: 1.5,
+        statement: 'CH3–CH2–CH3 và CH3–CH(CH3)–CH3 là hai công thức cấu tạo của cùng một công thức phân tử.',
+        answer: false,
+        hint: 'Đừng bỏ sót nhóm CH3 nằm trong ngoặc.',
+        explanation: 'Công thức thứ nhất là C3H8, công thức thứ hai là C4H10.'
+      },
+      {
+        id: 'S4_4',
+        stage: 4, stageName: 'CHẶNG 4. THÁM TỬ HÓA HỌC', title: 'Nhận định 4.4',
+        type: 'tf', maxPoints: 1.5,
+        statement: 'C4H10 (mạch hở) có hai công thức cấu tạo khác nhau.',
+        answer: true,
+        hint: 'Hãy xét mạch không nhánh và mạch nhánh.',
+        explanation: 'Hai cấu tạo mạch hở là CH3–CH2–CH2–CH3 và CH3–CH(CH3)–CH3.'
+      },
+      {
+        id: 'S4_5',
+        stage: 4, stageName: 'CHẶNG 4. THÁM TỬ HÓA HỌC', title: 'Nhận định 4.5',
+        type: 'tf', maxPoints: 1.5,
+        statement: 'CH3–CH2–Cl và Cl–CH2–CH3 biểu diễn hai chất khác nhau.',
+        answer: false,
+        hint: 'Thử đọc công thức thứ nhất từ phải sang trái.',
+        explanation: 'Hai cách viết có cùng trật tự liên kết, chỉ khác hướng trình bày.'
+      },
+      {
+        id: 'S4_6',
+        stage: 4, stageName: 'CHẶNG 4. THÁM TỬ HÓA HỌC', title: 'Nhận định 4.6',
+        type: 'tf', maxPoints: 1.5,
+        statement: 'CH3–O–CH3 và CH3–CH2–OH có cùng công thức phân tử.',
+        answer: true,
+        hint: 'Đếm riêng số nguyên tử C, H và O.',
+        explanation: 'Cả hai đều có công thức phân tử C2H6O nhưng khác cách liên kết giữa các nguyên tử.'
+      },
+      {
+        id: 'S4_7',
+        stage: 4, stageName: 'CHẶNG 4. THÁM TỬ HÓA HỌC', title: 'Nhận định 4.7',
+        type: 'tf', maxPoints: 1.5,
+        statement: 'CH3=CH3 là công thức cấu tạo hợp lệ của C2H6.',
+        answer: false,
+        hint: 'Liên kết đôi được tính bằng hai đơn vị hóa trị.',
+        explanation: 'Mỗi C sẽ có tổng cộng năm đơn vị liên kết, vượt quá hóa trị IV. Công thức đúng là CH3–CH3.'
+      },
+      {
+        id: 'S4_8',
+        stage: 4, stageName: 'CHẶNG 4. THÁM TỬ HÓA HỌC', title: 'Nhận định 4.8',
+        type: 'tf', maxPoints: 1.5,
+        statement: 'Hợp chất hữu cơ no, mạch hở chứa một O luôn có nhóm –OH.',
+        answer: false,
+        hint: 'Hãy xét trường hợp O nằm giữa hai nguyên tử carbon.',
+        explanation: 'CH3–O–CH3 có O liên kết với hai C và không có nhóm –OH.'
+      },
+      {
+        id: 'S4_9',
+        stage: 4, stageName: 'CHẶNG 4. THÁM TỬ HÓA HỌC', title: 'Nhận định 4.9',
+        type: 'tf', maxPoints: 1.5,
+        statement: 'C3H7Cl (mạch hở) có hai công thức cấu tạo khác nhau.',
+        answer: true,
+        hint: 'Có thể đặt Cl ở C đầu mạch hoặc C giữa mạch.',
+        explanation: 'Hai cấu tạo mạch hở là CH3–CH2–CH2–Cl và CH3–CH(Cl)–CH3.'
+      },
+      {
+        id: 'S4_10',
+        stage: 4, stageName: 'CHẶNG 4. THÁM TỬ HÓA HỌC', title: 'Nhận định 4.10',
+        type: 'tf', maxPoints: 1.5,
+        statement: 'C4H8 mạch hở có một liên kết đôi có ba công thức cấu tạo khác nhau, không xét đồng phân hình học.',
+        answer: true,
+        hint: 'Xét vị trí liên kết đôi và khả năng tạo mạch nhánh.',
+        explanation: 'Ba công thức cấu tạo là:\nCH2=CH–CH2–CH3\nCH3–CH=CH–CH3\nCH2=C(CH3)2'
+      },
+
+      // ===================== CHẶNG 5 (15 ĐIỂM) =====================
+      {
+        id: 'S5_1',
+        stage: 5, stageName: 'CHẶNG 5. TRUY TÌM BẰNG CHỨNG', title: 'Câu 5.1',
+        type: 'multi', maxPoints: 3,
+        prompt: 'Một học sinh khẳng định CH2=CH–CH3 là công thức cấu tạo phù hợp với C3H6. Hãy chọn tất cả bằng chứng đúng giúp xác nhận kết luận trên.',
+        options: [
+          { id: 'A', text: 'Phân tử có ba nguyên tử C.' },
+          { id: 'B', text: 'Tổng số nguyên tử H là sáu.' },
+          { id: 'C', text: 'Mỗi nguyên tử C đều đủ hóa trị IV.' },
+          { id: 'D', text: 'Phân tử chỉ chứa liên kết đơn.' },
+          { id: 'E', text: 'Phân tử có một liên kết ba.' }
+        ],
+        correctIds: ['A', 'B', 'C'],
+        hint: 'Cần kiểm tra cả thành phần nguyên tử và hóa trị.',
+        explanation: 'Công thức có ba C và 2 + 1 + 3 = 6 H. Các nguyên tử C đều đủ hóa trị IV. Phân tử có một liên kết đôi.'
+      },
+      {
+        id: 'S5_2',
+        stage: 5, stageName: 'CHẶNG 5. TRUY TÌM BẰNG CHỨNG', title: 'Câu 5.2',
+        type: 'multi', maxPoints: 3,
+        prompt: 'Chọn tất cả công thức cấu tạo phù hợp với C4H10.',
+        options: [
+          { id: 'A', text: 'CH3–CH2–CH2–CH3' },
+          { id: 'B', text: 'CH3–CH(CH3)–CH3' },
+          { id: 'C', text: 'CH2=CH–CH2–CH3' },
+          { id: 'D', text: 'CH3–CH2–CH3' },
+          { id: 'E', text: 'CH3–C≡C–CH3' }
+        ],
+        correctIds: ['A', 'B'],
+        hint: 'Đếm số C, số H và kiểm tra loại liên kết.',
+        explanation: 'A và B đều có bốn C, mười H. C có công thức C4H8. D có công thức C3H8. E có công thức C4H6.'
+      },
+      {
+        id: 'S5_3',
+        stage: 5, stageName: 'CHẶNG 5. TRUY TÌM BẰNG CHỨNG', title: 'Câu 5.3',
+        type: 'multi', maxPoints: 3,
+        prompt: 'Chọn tất cả công thức cấu tạo phù hợp với C3H8O.',
+        options: [
+          { id: 'A', text: 'CH3–CH2–CH2–OH' },
+          { id: 'B', text: 'CH3–CH(OH)–CH3' },
+          { id: 'C', text: 'CH3–O–CH2–CH3' },
+          { id: 'D', text: 'CH3–O–CH3' },
+          { id: 'E', text: 'CH3–CH2–CH3' }
+        ],
+        correctIds: ['A', 'B', 'C'],
+        hint: 'O có thể nằm trong nhóm –OH hoặc giữa hai nguyên tử C.',
+        explanation: 'A, B, C đều có ba C, tám H và một O. D chỉ có hai C. E không chứa O.'
+      },
+      {
+        id: 'S5_4',
+        stage: 5, stageName: 'CHẶNG 5. TRUY TÌM BẰNG CHỨNG', title: 'Câu 5.4',
+        type: 'multi', maxPoints: 3,
+        prompt: 'Quan sát hai công thức:\nCông thức I: CH3–CH2–CH2–Cl\nCông thức II: CH3–CH(Cl)–CH3\nChọn các nhận xét đúng.',
+        options: [
+          { id: 'A', text: 'Hai chất có cùng công thức phân tử.' },
+          { id: 'B', text: 'Hai chất có công thức phân tử C3H7Cl.' },
+          { id: 'C', text: 'Cl liên kết với các vị trí carbon khác nhau trong mạch.' },
+          { id: 'D', text: 'Hai công thức chỉ khác nhau do viết ngược mạch.' },
+          { id: 'E', text: 'Cả hai công thức đều thỏa mãn hóa trị.' }
+        ],
+        correctIds: ['A', 'B', 'C', 'E'],
+        hint: 'So sánh vị trí của Cl và đếm số nguyên tử từng nguyên tố.',
+        explanation: 'Công thức I có Cl ở đầu mạch, công thức II có Cl ở giữa mạch. Hai chất cùng công thức phân tử nhưng khác cấu tạo.'
+      },
+      {
+        id: 'S5_5',
+        stage: 5, stageName: 'CHẶNG 5. TRUY TÌM BẰNG CHỨNG', title: 'Câu 5.5',
+        type: 'multi', maxPoints: 3,
+        prompt: 'Một học sinh viết CH3–O–CH3 và kết luận chất này là hydrocarbon. Hãy chọn các bằng chứng và kết luận đúng để sửa nhận định của bạn.',
+        options: [
+          { id: 'A', text: 'Phân tử có chứa nguyên tố O.' },
+          { id: 'B', text: 'Hydrocarbon chỉ chứa C và H.' },
+          { id: 'C', text: 'Chất trên thuộc nhóm dẫn xuất của hydrocarbon.' },
+          { id: 'D', text: 'Chất trên có công thức phân tử C2H6.' },
+          { id: 'E', text: 'Nguyên tử O tạo hai liên kết đơn với hai nguyên tử C.' }
+        ],
+        correctIds: ['A', 'B', 'C', 'E'],
+        hint: 'Phân loại hợp chất hữu cơ dựa vào thành phần nguyên tố.',
+        explanation: 'CH3–O–CH3 có công thức phân tử C2H6O. Vì chứa O nên đây là dẫn xuất của hydrocarbon.'
+      },
+
+      // ===================== CHẶNG 6 (20 ĐIỂM) =====================
+      {
+        id: 'S6_1',
+        stage: 6, stageName: 'CHẶNG 6. CHINH PHỤC ĐỒNG PHÂN', title: 'Nhiệm vụ 6.1: Giải mã C4H8',
+        type: 'multi', maxPoints: 4,
+        introNote: 'Trong trò chơi này, các chất có cùng công thức phân tử nhưng có công thức cấu tạo khác nhau được gọi là các đồng phân cấu tạo.',
+        prompt: 'Chọn tất cả công thức cấu tạo khác nhau của C4H8 mạch hở có một liên kết đôi. Không xét đồng phân hình học.',
+        options: [
+          { id: 'A', text: 'CH2=CH–CH2–CH3' },
+          { id: 'B', text: 'CH3–CH=CH–CH3' },
+          { id: 'C', text: 'CH2=C(CH3)2' },
+          { id: 'D', text: 'CH3–CH2–CH2–CH3' },
+          { id: 'E', text: 'HC≡C–CH2–CH3' }
+        ],
+        correctIds: ['A', 'B', 'C'],
+        hint: 'Có thể thay đổi vị trí liên kết đôi hoặc thay đổi khung carbon.',
+        explanation: 'Có hai cấu tạo mạch không nhánh và một cấu tạo mạch nhánh.',
+        specialCompare: {
+          title: 'Ba công thức cấu tạo đúng của C4H8 (mạch hở, 1 liên kết đôi):',
+          formulas: ['CH2=CH–CH2–CH3', 'CH3–CH=CH–CH3', 'CH2=C(CH3)2']
+        }
+      },
+      {
+        id: 'S6_2',
+        stage: 6, stageName: 'CHẶNG 6. CHINH PHỤC ĐỒNG PHÂN', title: 'Nhiệm vụ 6.2: Giải mã C4H6',
+        type: 'multi', maxPoints: 4,
+        prompt: 'Chọn các công thức cấu tạo mạch hở của C4H6 có một liên kết ba.',
+        options: [
+          { id: 'A', text: 'HC≡C–CH2–CH3' },
+          { id: 'B', text: 'CH3–C≡C–CH3' },
+          { id: 'C', text: 'CH2=CH–CH=CH2' },
+          { id: 'D', text: 'CH2=CH–CH2–CH3' },
+          { id: 'E', text: 'CH3–CH2–CH2–CH3' }
+        ],
+        correctIds: ['A', 'B'],
+        hint: 'Phải thỏa mãn đồng thời công thức phân tử và điều kiện có một liên kết ba.',
+        explanation: 'A và B có liên kết ba ở hai vị trí khác nhau. C cũng có công thức phân tử C4H6 nhưng có hai liên kết đôi nên không đáp ứng yêu cầu.'
+      },
+      {
+        id: 'S6_3',
+        stage: 6, stageName: 'CHẶNG 6. CHINH PHỤC ĐỒNG PHÂN', title: 'Nhiệm vụ 6.3: Giải mã C4H9Cl',
+        type: 'multi', maxPoints: 4,
+        prompt: 'Chọn bốn công thức cấu tạo mạch hở khác nhau của C4H9Cl.',
+        options: [
+          { id: 'A', text: 'CH3–CH2–CH2–CH2–Cl' },
+          { id: 'B', text: 'CH3–CH(Cl)–CH2–CH3' },
+          { id: 'C', text: '(CH3)2CH–CH2–Cl' },
+          { id: 'D', text: '(CH3)3C–Cl' },
+          { id: 'E', text: 'CH3–CH2–CH2–Cl' },
+          { id: 'F', text: 'CH3–CH2–CH2–CH2–Br' }
+        ],
+        correctIds: ['A', 'B', 'C', 'D'],
+        hint: 'Viết hai khung carbon của C4H10 rồi thay một H bằng Cl ở các vị trí không tương đương.',
+        explanation: 'Mạch không nhánh tạo hai cấu tạo. Mạch nhánh tạo hai cấu tạo. Tổng cộng có bốn công thức cấu tạo khác nhau.\n\nMở rộng: Nếu thay Cl bằng Br tương ứng thì C4H9Br cũng có bốn công thức cấu tạo.'
+      },
+      {
+        id: 'S6_4',
+        stage: 6, stageName: 'CHẶNG 6. CHINH PHỤC ĐỒNG PHÂN', title: 'Nhiệm vụ 6.4: Phát hiện công thức trùng',
+        type: 'group_duplicate', maxPoints: 4,
+        prompt: 'Có năm thẻ công thức dưới đây. Hãy xếp các thẻ biểu diễn cùng một chất vào cùng một nhóm, sau đó xác định số chất khác nhau.',
+        cards: [
+          { id: 'A', text: 'CH3–CH2–CH2–Cl' },
+          { id: 'B', text: 'Cl–CH2–CH2–CH3' },
+          { id: 'C', text: 'CH3–CH(Cl)–CH3' },
+          { id: 'D', text: 'CH3–CH2–OH' },
+          { id: 'E', text: 'HO–CH2–CH3' }
+        ],
+        correctCount: 3,
+        hint: 'Đọc các công thức từ phải sang trái và so sánh trật tự liên kết.',
+        explanation: 'Nhóm 1: A và B là cùng một chất (viết ngược chiều).\nNhóm 2: D và E là cùng một chất (viết ngược chiều).\nNhóm 3: C đứng riêng.\nTổng số chất khác nhau: 3.'
+      },
+      {
+        id: 'S6_5',
+        stage: 6, stageName: 'CHẶNG 6. CHINH PHỤC ĐỒNG PHÂN', title: 'Nhiệm vụ 6.5: Thử thách cuối cùng – C4H10O',
+        type: 'classify_and_count', maxPoints: 4,
+        prompt: 'Tìm và phân loại tất cả công thức cấu tạo mạch hở của C4H10O trong các thẻ sau, sau đó điền số lượng công thức cấu tạo phù hợp.',
+        zones: [
+          { id: 'A', title: 'Vùng A. Công thức C4H10O có nhóm –OH', color: '#A8DFB0' },
+          { id: 'B', title: 'Vùng B. Công thức C4H10O có O liên kết trực tiếp với hai C', color: '#A9D8F5' },
+          { id: 'C', title: 'Vùng C. Không phù hợp với công thức phân tử C4H10O', color: '#FFC28B' }
+        ],
+        cards: [
+          { id: 't1', text: 'CH3–CH2–CH2–CH2–OH', answer: 'A', points: 0.25 },
+          { id: 't2', text: 'CH3–CH(OH)–CH2–CH3', answer: 'A', points: 0.25 },
+          { id: 't3', text: '(CH3)2CH–CH2–OH', answer: 'A', points: 0.25 },
+          { id: 't4', text: '(CH3)3C–OH', answer: 'A', points: 0.25 },
+          { id: 't5', text: 'CH3–O–CH2–CH2–CH3', answer: 'B', points: 0.25 },
+          { id: 't6', text: 'CH3–O–CH(CH3)2', answer: 'B', points: 0.25 },
+          { id: 't7', text: 'CH3–CH2–O–CH2–CH3', answer: 'B', points: 0.25 },
+          { id: 't8', text: 'CH3–CH2–CH2–OH', answer: 'C', points: 0.25 },
+          { id: 't9', text: 'CH3–O–CH3', answer: 'C', points: 0.25 },
+          { id: 't10', text: 'CH3–CH2–CH2–CH3', answer: 'C', points: 0.25 }
+        ],
+        countInputs: [
+          { id: 'cntOH', label: 'Số CTCT có nhóm –OH', answer: '4', points: 0.5 },
+          { id: 'cntEther', label: 'Số CTCT có O nằm giữa hai C', answer: '3', points: 0.5 },
+          { id: 'cntTotal', label: 'Tổng số CTCT của C4H10O', answer: '7', points: 0.5 }
+        ],
+        hint: 'Trước tiên, hãy đếm đủ bốn C, mười H và một O. Sau đó quan sát xem O liên kết với một C và một H hay liên kết với hai C.',
+        explanation: 'C4H10O có bảy công thức cấu tạo khác nhau.\n• Bốn cấu tạo có nhóm –OH.\n• Ba cấu tạo có nguyên tử O liên kết với hai C (chia 1 C và 3 C tạo được 2 cấu tạo; chia 2 C và 2 C tạo được 1 cấu tạo).\nTổng cộng: 4 + 3 = 7 công thức cấu tạo.'
+      }
+    ];
+
+    // =========================================================================
+    // 2. ÂM THANH (WEB AUDIO API) & TIỆN ÍCH HÓA HỌC
+    // =========================================================================
+    const SoundFX = {
+      ctx: null,
+      enabled: true,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+      },
+      playTone(freq, type = 'sine', duration = 0.14, volume = 0.08) {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {}
+      },
+      click() { this.playTone(520, 'triangle', 0.06, 0.05); },
+      correct() {
+        this.playTone(523.25, 'sine', 0.12, 0.08);
+        setTimeout(() => this.playTone(659.25, 'sine', 0.14, 0.08), 80);
+        setTimeout(() => this.playTone(783.99, 'sine', 0.22, 0.09), 160);
+      },
+      wrong() {
+        this.playTone(230, 'sawtooth', 0.16, 0.05);
+        setTimeout(() => this.playTone(190, 'sawtooth', 0.2, 0.05), 110);
+      },
+      fanfare() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          setTimeout(() => this.playTone(f, 'triangle', 0.25, 0.08), idx * 110);
+        });
+      }
+    };
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Chuyển đổi chỉ số nguyên tử thành <sub> chuẩn xác, bảo toàn Cl/Br/C/H/O/≡/=/–
+    function formatChemHTML(text) {
+      if (!text) return '';
+      let html = escapeHTML(text);
+      // Bao bọc từng công thức có chứa C, H, O, Cl, Br để không bị ngắt dòng
+      html = html.replace(/([A-Za-z0-9()–\-=≡]+(?:[0-9]|[–\-=≡]|\()[A-Za-z0-9()–\-=≡]*)/g, (tok) => {
+        if (!/[CHOBclbr]/.test(tok)) return tok;
+        const withSub = tok.replace(/([A-Za-z)])(\d+)/g, '$1<sub>$2</sub>');
+        return `<span class="chem-formula">${withSub}</span>`;
+      });
+      return html.replace(/\n/g, '<br/>');
+    }
+
+    function normalizeChemInput(str) {
+      if (str === undefined || str === null) return '';
+      return String(str)
+        .trim()
+        .replace(/-/g, '–')
+        .replace(/−/g, '–')
+        .replace(/\s+/g, '');
+    }
+
+    function formatScore(num) {
+      const rounded = Math.round((Number(num) || 0) * 1000) / 1000;
+      return String(rounded).replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function extractBranchedFormulas(text) {
+      if (!text) return [];
+      const found = [];
+      Object.keys(BRANCH_STRUCTURES).forEach(key => {
+        if (text.includes(key)) found.push(key);
+      });
+      return found;
+    }
+
+    // =========================================================================
+    // 3. QUẢN LÝ TRẠNG THÁI (STATE) & LOCALSTORAGE
+    // =========================================================================
+    const STORAGE_KEY = 'huuco9_cophuong_v2';
+    // Dán URL ứng dụng web Google Apps Script của cô vào giữa hai dấu nháy đơn bên dưới
+    const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbx-zJlM3hmkbPmcOzecKcBtKtK8exCG9Y1j1YacabrA2O-nzVV_07mo3N4BOSTblH9w2Q/exec';
+
+    const AppState = {
+      screen: 'start', // 'start' | 'play' | 'summary' | 'leaderboard'
+      mode: 'single', // 'single' | 'team'
+      singleName: '',
+      singleClass: '',
+      teamCount: 2,
+      teamNames: ['Đội 1', 'Đội 2', 'Đội 3', 'Đội 4', 'Đội 5', 'Đội 6'],
+      currentPlayerIndex: 0,
+      players: [],
+      timerEnabled: true,
+      soundEnabled: true,
+      retryMode: false,
+      retryQueue: [],
+      retryIndex: 0,
+      selectedLeftMatch: null,
+      selectedCardId: null,
+      showFillPalette: false
+    };
+
+    function createFreshPlayerState(name, colorIndex, teamNumber) {
+      const questionOrder = QUESTION_BANK.map(q => q.id);
+      const shuffledOptions = {};
+      QUESTION_BANK.forEach(q => {
+        if (q.type === 'match') {
+          shuffledOptions[q.id] = shuffleArray(q.pairs.map(p => ({ id: p.id, text: p.right })));
+        } else if (q.type === 'fill') {
+          shuffledOptions[q.id] = shuffleArray(q.pieces);
+        } else if (q.type === 'multi') {
+          shuffledOptions[q.id] = shuffleArray(q.options.map(o => o.id));
+        } else if (q.type === 'classify' || q.type === 'classify_and_count') {
+          shuffledOptions[q.id] = shuffleArray(q.cards.map(c => c.id));
+        }
+      });
+
+      return {
+        name,
+        colorIndex,
+        teamNumber,
+        score: 0,
+        firstTryCount: 0,
+        secondTryCount: 0,
+        wrongCount: 0,
+        elapsedSeconds: 0,
+        currentIndex: 0,
+        completed: false,
+        questionOrder,
+        shuffledOptions,
+        records: {} // qId -> { status, attempts, earned, maxPoints, draft, lockedItems, feedback, isCorrect }
+      };
+    }
+
+    function saveToStorage() {
+      try {
+        const dataToSave = {
+          mode: AppState.mode,
+          singleName: AppState.singleName,
+          singleClass: AppState.singleClass,
+          teamCount: AppState.teamCount,
+          teamNames: AppState.teamNames,
+          currentPlayerIndex: AppState.currentPlayerIndex,
+          players: AppState.players,
+          timerEnabled: AppState.timerEnabled,
+          soundEnabled: AppState.soundEnabled
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
+      } catch (e) {}
+    }
+
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.players)) {
+          Object.assign(AppState, {
+            mode: parsed.mode || 'single',
+            singleName: parsed.singleName || '',
+            singleClass: parsed.singleClass || '',
+            teamCount: parsed.teamCount || 2,
+            teamNames: parsed.teamNames || AppState.teamNames,
+            currentPlayerIndex: parsed.currentPlayerIndex || 0,
+            players: parsed.players,
+            timerEnabled: parsed.timerEnabled !== false,
+            soundEnabled: parsed.soundEnabled !== false
+          });
+          SoundFX.enabled = AppState.soundEnabled;
+        }
+      } catch (e) {}
+    }
+
+    function getCurrentPlayer() {
+      return AppState.players[AppState.currentPlayerIndex] || AppState.players[0];
+    }
+
+    function getCurrentQuestion() {
+      if (AppState.retryMode) {
+        const qId = AppState.retryQueue[AppState.retryIndex];
+        return QUESTION_BANK.find(q => q.id === qId);
+      }
+      const p = getCurrentPlayer();
+      const qId = p.questionOrder[p.currentIndex];
+      return QUESTION_BANK.find(q => q.id === qId);
+    }
+
+    function getQuestionRecord(q) {
+      const p = getCurrentPlayer();
+      if (!p.records[q.id]) {
+        p.records[q.id] = {
+          status: 'active', // 'active' | 'hint' | 'completed'
+          attempts: 0,
+          earned: 0,
+          maxPoints: q.maxPoints,
+          draft: initDraftForQuestion(q),
+          lockedItems: {}, // itemId -> { status: 'correct' | 'wrong', earned: number, attempt: number }
+          feedback: null,
+          isCorrect: false
+        };
+      }
+      return p.records[q.id];
+    }
+
+    function initDraftForQuestion(q) {
+      if (q.type === 'match') return { matches: {} }; // leftPairId -> rightPairId
+      if (q.type === 'classify') return { placements: {} }; // cardId -> zoneId
+      if (q.type === 'classify_and_count') return { placements: {}, counts: { cntOH: '', cntEther: '', cntTotal: '' } };
+      if (q.type === 'fill') return { value: '' };
+      if (q.type === 'tf') return { value: null };
+      if (q.type === 'multi') return { selected: [] };
+      if (q.type === 'group_duplicate') return { groups: { A: 1, B: 1, C: 2, D: 3, E: 3 }, count: '' };
+      return {};
+    }
+
+    function recalcPlayerTotals(player) {
+      let score = 0;
+      let firstTry = 0;
+      let secondTry = 0;
+      let wrong = 0;
+
+      player.questionOrder.forEach(qId => {
+        const r = player.records[qId];
+        if (!r) return;
+        score += Number(r.earned || 0);
+        if (r.status === 'completed') {
+          if (r.earned >= r.maxPoints - 1e-6) {
+            firstTry++;
+          } else if (r.earned > 0) {
+            secondTry++;
+          } else {
+            wrong++;
+          }
+        }
+      });
+
+      player.score = Math.round(score * 1000) / 1000;
+      player.firstTryCount = firstTry;
+      player.secondTryCount = secondTry;
+      player.wrongCount = wrong;
+    }
+
+    // Đồng hồ đếm giờ
+    setInterval(() => {
+      if (AppState.screen === 'play' && AppState.timerEnabled && !AppState.retryMode) {
+        const p = getCurrentPlayer();
+        if (p && !p.completed) {
+          p.elapsedSeconds++;
+          const timerEl = document.getElementById('live-timer');
+          if (timerEl) timerEl.textContent = formatTime(p.elapsedSeconds);
+        }
+      }
+    }, 1000);
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function getRankInfo(score) {
+      if (score >= 90) return { label: 'CHUYÊN GIA HÓA HỌC HỮU CƠ', badge: 'bg-emerald-200 text-emerald-950 border-emerald-500' };
+      if (score >= 75) return { label: 'NHÀ HÓA HỌC TÀI NĂNG', badge: 'bg-sky-200 text-sky-950 border-sky-500' };
+      if (score >= 60) return { label: 'NHÀ NGHIÊN CỨU TRIỂN VỌNG', badge: 'bg-amber-200 text-amber-950 border-amber-500' };
+      if (score >= 40) return { label: 'NHÀ HÓA HỌC ĐANG TIẾN BỘ', badge: 'bg-orange-200 text-orange-950 border-orange-500' };
+      return { label: 'TIẾP TỤC KHÁM PHÁ – EM SẼ LÀM ĐƯỢC!', badge: 'bg-rose-200 text-rose-950 border-rose-500' };
+    }
+
+    // =========================================================================
+    // 4. TOAST & MODAL (HƯỚNG DẪN, SỔ TAY, SƠ ĐỒ MẠCH NHÁNH)
+    // =========================================================================
+    function showToast(msg, type = 'warn') {
+      const container = document.getElementById('toast-container');
+      const div = document.createElement('div');
+      const bg = type === 'success' ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white';
+      div.className = `${bg} px-4 py-3 rounded-2xl shadow-lg font-bold text-sm pointer-events-auto transition-all duration-300`;
+      div.textContent = msg;
+      container.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        setTimeout(() => div.remove(), 300);
+      }, 2800);
+    }
+
+    function openModal(title, bodyHTML) {
+      const root = document.getElementById('modal-root');
+      root.classList.remove('hidden');
+      root.classList.add('flex');
+      root.innerHTML = `
+        <div class="bg-white rounded-3xl shadow-2xl border-4 border-amber-300 w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+          <div class="flex items-center justify-between px-5 py-4 bg-[#FFE29A] border-b-2 border-amber-300">
+            <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">${escapeHTML(title)}</h3>
+            <button onclick="closeModal()" class="lab-btn w-9 h-9 rounded-full bg-white text-slate-800 font-extrabold text-lg border border-slate-300 flex items-center justify-center">×</button>
+          </div>
+          <div class="p-5 overflow-y-auto text-sm sm:text-base text-slate-800 leading-relaxed space-y-4">
+            ${bodyHTML}
+          </div>
+          <div class="px-5 py-3 bg-amber-50 border-t border-amber-200 flex justify-end">
+            <button onclick="closeModal()" class="lab-btn px-5 py-2 rounded-xl bg-slate-900 text-white font-bold text-sm">Đóng</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function closeModal() {
+      const root = document.getElementById('modal-root');
+      root.classList.add('hidden');
+      root.classList.remove('flex');
+      root.innerHTML = '';
+    }
+
+    function openHandbook() {
+      SoundFX.click();
+      openModal('SỔ TAY NHÀ HÓA HỌC', `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-4 rounded-2xl bg-[#A8DFB0]/40 border-2 border-emerald-300">
+            <h4 class="font-extrabold text-emerald-950 mb-2">1. Bảng hóa trị cần nhớ</h4>
+            <ul class="space-y-1 font-bold">
+              <li>• Carbon (C): hóa trị IV</li>
+              <li>• Oxygen (O): hóa trị II</li>
+              <li>• Hydrogen (H): hóa trị I</li>
+              <li>• Chlorine (Cl): hóa trị I</li>
+              <li>• Bromine (Br): hóa trị I</li>
+            </ul>
+          </div>
+          <div class="p-4 rounded-2xl bg-[#A9D8F5]/40 border-2 border-sky-300">
+            <h4 class="font-extrabold text-sky-950 mb-2">2. Các loại liên kết carbon</h4>
+            <ul class="space-y-1 font-bold">
+              <li>• C–C : Liên kết đơn</li>
+              <li>• C=C : Liên kết đôi</li>
+              <li>• C≡C : Liên kết ba</li>
+            </ul>
+          </div>
+        </div>
+        <div class="p-4 rounded-2xl bg-[#FFE29A]/45 border-2 border-amber-300">
+          <h4 class="font-extrabold text-amber-950 mb-2">3. Phân loại hợp chất hữu cơ</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+            <div class="p-3 rounded-xl bg-white/85 border border-amber-300">
+              <div class="font-extrabold text-emerald-900 mb-1">Hydrocarbon</div>
+              <p class="font-medium text-slate-700">Chỉ chứa 2 nguyên tố là <strong>C</strong> và <strong>H</strong>.</p>
+              <p class="text-xs font-bold text-slate-600 mt-1">Ví dụ: CH<sub>4</sub>, C<sub>2</sub>H<sub>4</sub>, C<sub>3</sub>H<sub>8</sub>...</p>
+            </div>
+            <div class="p-3 rounded-xl bg-white/85 border border-amber-300">
+              <div class="font-extrabold text-sky-900 mb-1">Dẫn xuất của hydrocarbon</div>
+              <p class="font-medium text-slate-700">Ngoài <strong>C</strong>, còn chứa nguyên tố khác như <strong>O, Cl, Br</strong>...</p>
+              <p class="text-xs font-bold text-slate-600 mt-1">Ví dụ: CH<sub>3</sub>Cl, C<sub>2</sub>H<sub>5</sub>Br, C<sub>2</sub>H<sub>6</sub>O...</p>
+            </div>
+          </div>
+        </div>
+        <div class="p-4 rounded-2xl bg-[#D6C1F4]/40 border-2 border-purple-300">
+          <h4 class="font-extrabold text-purple-950 mb-2">4. Quy trình 5 bước viết CTCT</h4>
+          <ol class="list-decimal list-inside space-y-1 font-medium">
+            <li>Xác định số lượng nguyên tử mỗi nguyên tố.</li>
+            <li>Viết các khung carbon phù hợp.</li>
+            <li>Đặt liên kết đôi, liên kết ba hoặc nguyên tử/nhóm nguyên tử khác theo yêu cầu.</li>
+            <li>Bổ sung H để bảo đảm đúng hóa trị.</li>
+            <li>Kiểm tra lại số nguyên tử và loại bỏ các công thức trùng do viết ngược mạch.</li>
+          </ol>
+        </div>
+        <div class="p-4 rounded-2xl bg-[#F7B9D0]/40 border-2 border-pink-300">
+          <h4 class="font-extrabold text-rose-950 mb-2">5. Những lỗi thường gặp</h4>
+          <ul class="list-disc list-inside space-y-1 font-medium">
+            <li>Quên đếm nguyên tử nằm trong ngoặc.</li>
+            <li>Quên tính nguyên tử H trong nhóm –OH.</li>
+            <li>Viết C vượt quá hóa trị IV hoặc O vượt quá hóa trị II.</li>
+            <li>Nhầm mạch nhánh với liên kết đôi.</li>
+            <li>Viết ngược mạch rồi tính thành một chất mới.</li>
+            <li>Chỉ kiểm tra CTPT mà bỏ qua điều kiện mạch hở / loại liên kết của đề bài.</li>
+          </ul>
+        </div>
+      `);
+    }
+
+    function openGuide() {
+      SoundFX.click();
+      openModal('HƯỚNG DẪN CHƠI', `
+        <p class="font-medium">Chào mừng em đến với <strong>GIẢI MÃ CTPT, CTCT HỢP CHẤT HỮU CƠ</strong>! Trò chơi gồm <strong>6 chặng</strong> với tổng điểm tối đa là <strong>100 điểm</strong>:</p>
+        <ul class="space-y-1.5 font-medium">
+          <li>• <strong>Tự do chọn chặng:</strong> Em có thể nhấn trực tiếp vào từng tab Chặng 1 → Chặng 6 để làm theo thứ tự mình muốn, nhưng phải hoàn thành tất cả các câu mới kết thúc bài.</li>
+          <li>• <strong>Cơ chế chấm điểm:</strong> Đúng ngay lần đầu nhận <strong>100% điểm</strong>. Sai lần đầu sẽ có gợi ý để sửa lại; đúng lần thứ hai nhận <strong>50% điểm</strong>.</li>
+          <li>• <strong>Thao tác thuận tiện:</strong> Hỗ trợ cả chuột và cảm ứng (chạm thẻ rồi chạm vùng đích đối với bài nối cặp và phân loại).</li>
+          <li>• <strong>Xem sơ đồ mạch nhánh:</strong> Nhấn nút <em>“Xem cấu tạo mạch nhánh”</em> ở các câu có dấu ngoặc để xem sơ đồ liên kết SVG rõ nét.</li>
+        </ul>
+      `);
+    }
+
+    function openBranchModal(formulaKey) {
+      SoundFX.click();
+      const item = BRANCH_STRUCTURES[formulaKey];
+      if (!item) return;
+      openModal('CẤU TẠO MẠCH NHÁNH (SƠ ĐỒ SVG)', `
+        <div class="text-center space-y-3">
+          <div class="text-base sm:text-lg font-extrabold text-slate-900">${formatChemHTML(item.label)}</div>
+          <div class="p-3 bg-amber-50/70 rounded-2xl border-2 border-amber-200">
+            ${item.svg}
+          </div>
+          <p class="text-sm text-slate-600 font-medium">Mỗi đường gạch nối biểu diễn một đơn vị liên kết đúng hóa trị (C: IV, O: II, H/Cl/Br: I).</p>
+        </div>
+      `);
+    }
+
+    // =========================================================================
+    // 5. LOGIC CHẤM ĐIỂM & ĐIỀU HƯỚNG
+    // =========================================================================
+    function startNewSession() {
+      if (AppState.mode === 'single') {
+        if (!AppState.singleName.trim()) {
+          showToast('Em vui lòng nhập đầy đủ Họ và tên trước khi bắt đầu!');
+          return;
+        }
+        if (!AppState.singleClass.trim()) {
+          showToast('Em vui lòng nhập Lớp trước khi bắt đầu!');
+          return;
+        }
+      }
+      SoundFX.click();
+      AppState.retryMode = false;
+      AppState.players = [];
+      if (AppState.mode === 'single') {
+        const name = `${AppState.singleName.trim()} (${AppState.singleClass.trim()})`;
+        AppState.players.push(createFreshPlayerState(name, 0, 1));
+      } else {
+        for (let i = 0; i < AppState.teamCount; i++) {
+          const tName = (AppState.teamNames[i] || `Đội ${i + 1}`).trim();
+          AppState.players.push(createFreshPlayerState(tName, i % TEAM_COLORS.length, i + 1));
+        }
+      }
+      AppState.currentPlayerIndex = 0;
+      AppState.screen = 'play';
+      AppState.selectedLeftMatch = null;
+      AppState.selectedCardId = null;
+      saveToStorage();
+      render();
+    }
+
+    function resumeSavedSession() {
+      if (AppState.players.length === 0) return;
+      SoundFX.click();
+      AppState.screen = 'play';
+      render();
+    }
+
+    function jumpToStage(stageNum) {
+      if (AppState.retryMode) return;
+      SoundFX.click();
+      const player = getCurrentPlayer();
+      const stageQIndices = player.questionOrder
+        .map((qId, idx) => ({ q: QUESTION_BANK.find(x => x.id === qId), idx }))
+        .filter(item => item.q && item.q.stage === stageNum);
+
+      if (stageQIndices.length === 0) return;
+      const firstUnfinished = stageQIndices.find(item => player.records[item.q.id]?.status !== 'completed');
+      player.currentIndex = firstUnfinished ? firstUnfinished.idx : stageQIndices[0].idx;
+      AppState.selectedLeftMatch = null;
+      AppState.selectedCardId = null;
+      AppState.showFillPalette = false;
+      saveToStorage();
+      render();
+    }
+
+    function resetCurrentDraft() {
+      const q = getCurrentQuestion();
+      const rec = getQuestionRecord(q);
+      if (rec.status === 'completed') return;
+      SoundFX.click();
+      if (q.type === 'match') {
+        const nextMatches = {};
+        Object.keys(rec.lockedItems).forEach(pid => {
+          if (rec.lockedItems[pid].status === 'correct') nextMatches[pid] = pid;
+        });
+        rec.draft.matches = nextMatches;
+        AppState.selectedLeftMatch = null;
+      } else if (q.type === 'classify') {
+        const nextPlace = {};
+        Object.keys(rec.lockedItems).forEach(cid => {
+          if (rec.lockedItems[cid].status === 'correct') {
+            const card = q.cards.find(c => c.id === cid);
+            if (card) nextPlace[cid] = card.answer;
+          }
+        });
+        rec.draft.placements = nextPlace;
+        AppState.selectedCardId = null;
+      } else if (q.type === 'classify_and_count') {
+        const nextPlace = {};
+        q.cards.forEach(c => {
+          if (rec.lockedItems[c.id]?.status === 'correct') nextPlace[c.id] = c.answer;
+        });
+        rec.draft.placements = nextPlace;
+        q.countInputs.forEach(inp => {
+          if (rec.lockedItems[inp.id]?.status !== 'correct') rec.draft.counts[inp.id] = '';
+        });
+        AppState.selectedCardId = null;
+      } else {
+        rec.draft = initDraftForQuestion(q);
+      }
+      saveToStorage();
+      render();
+    }
+
+    function checkCurrentQuestion() {
+      const q = getCurrentQuestion();
+      const player = getCurrentPlayer();
+      const rec = getQuestionRecord(q);
+      if (rec.status === 'completed') return;
+
+      const isFirstAttempt = rec.attempts === 0;
+      rec.attempts++;
+
+      let earnedThisCheck = 0;
+      let allCorrect = false;
+      let feedbackMsg = '';
+
+      if (q.type === 'match') {
+        const matches = rec.draft.matches || {};
+        if (Object.keys(matches).length < q.pairs.length) {
+          rec.attempts--;
+          showToast('Em hãy nối đủ tất cả các cặp trước khi kiểm tra!');
+          return;
+        }
+        let wrongCount = 0;
+        let lockedTotal = 0;
+        q.pairs.forEach(p => {
+          if (rec.lockedItems[p.id]?.status === 'correct') {
+            lockedTotal += rec.lockedItems[p.id].earned;
+            return;
+          }
+          if (matches[p.id] === p.id) {
+            const pts = isFirstAttempt ? p.points : p.points * 0.5;
+            rec.lockedItems[p.id] = { status: 'correct', earned: pts };
+            lockedTotal += pts;
+          } else {
+            wrongCount++;
+            if (!isFirstAttempt) {
+              rec.lockedItems[p.id] = { status: 'wrong', earned: 0 };
+            }
+          }
+        });
+        earnedThisCheck = lockedTotal;
+        allCorrect = wrongCount === 0;
+        if (allCorrect) {
+          rec.status = 'completed';
+          rec.isCorrect = true;
+          feedbackMsg = 'Xuất sắc! Tất cả các cặp đã được nối chính xác.';
+        } else if (isFirstAttempt) {
+          rec.status = 'hint';
+          feedbackMsg = `Em nối đúng ${q.pairs.length - wrongCount}/${q.pairs.length} cặp. Các cặp đúng đã được khóa giữ điểm, hãy xem gợi ý để sửa lại các cặp còn lại!`;
+        } else {
+          rec.status = 'completed';
+          rec.isCorrect = false;
+          feedbackMsg = 'Đã hoàn thành 2 lượt. Hãy xem đáp án và lời giải thích chi tiết bên dưới nhé!';
+        }
+      }
+
+      else if (q.type === 'classify') {
+        const placements = rec.draft.placements || {};
+        if (Object.keys(placements).length < q.cards.length) {
+          rec.attempts--;
+          showToast('Em hãy phân loại hết tất cả các thẻ trước khi kiểm tra!');
+          return;
+        }
+        let wrongCount = 0;
+        let lockedTotal = 0;
+        q.cards.forEach(c => {
+          if (rec.lockedItems[c.id]?.status === 'correct') {
+            lockedTotal += rec.lockedItems[c.id].earned;
+            return;
+          }
+          if (placements[c.id] === c.answer) {
+            const pts = isFirstAttempt ? c.points : c.points * 0.5;
+            rec.lockedItems[c.id] = { status: 'correct', earned: pts };
+            lockedTotal += pts;
+          } else {
+            wrongCount++;
+            if (!isFirstAttempt) {
+              rec.lockedItems[c.id] = { status: 'wrong', earned: 0 };
+            }
+          }
+        });
+        earnedThisCheck = lockedTotal;
+        allCorrect = wrongCount === 0;
+        if (allCorrect) {
+          rec.status = 'completed';
+          rec.isCorrect = true;
+          feedbackMsg = 'Tuyệt vời! Em đã phân loại chính xác toàn bộ các thẻ.';
+        } else if (isFirstAttempt) {
+          rec.status = 'hint';
+          feedbackMsg = `Còn ${wrongCount} thẻ chưa đúng nhóm (đánh dấu cam). Các thẻ đúng đã được khóa, hãy xem gợi ý và sửa lại!`;
+        } else {
+          rec.status = 'completed';
+          rec.isCorrect = false;
+          feedbackMsg = 'Đã hết 2 lượt. Hãy quan sát phân loại chuẩn và lời giải thích bên dưới.';
+        }
+      }
+
+      else if (q.type === 'classify_and_count') {
+        const placements = rec.draft.placements || {};
+        const counts = rec.draft.counts || {};
+        if (Object.keys(placements).length < q.cards.length) {
+          rec.attempts--;
+          showToast('Em hãy phân loại đủ 10 thẻ trước khi kiểm tra!');
+          return;
+        }
+        if (q.countInputs.some(inp => String(counts[inp.id] ?? '').trim() === '')) {
+          rec.attempts--;
+          showToast('Em hãy điền đủ 3 ô số lượng CTCT bên dưới!');
+          return;
+        }
+        let wrongCount = 0;
+        let lockedTotal = 0;
+        q.cards.forEach(c => {
+          if (rec.lockedItems[c.id]?.status === 'correct') {
+            lockedTotal += rec.lockedItems[c.id].earned;
+            return;
+          }
+          if (placements[c.id] === c.answer) {
+            const pts = isFirstAttempt ? c.points : c.points * 0.5;
+            rec.lockedItems[c.id] = { status: 'correct', earned: pts };
+            lockedTotal += pts;
+          } else {
+            wrongCount++;
+            if (!isFirstAttempt) rec.lockedItems[c.id] = { status: 'wrong', earned: 0 };
+          }
+        });
+        q.countInputs.forEach(inp => {
+          if (rec.lockedItems[inp.id]?.status === 'correct') {
+            lockedTotal += rec.lockedItems[inp.id].earned;
+            return;
+          }
+          if (String(counts[inp.id]).trim() === inp.answer) {
+            const pts = isFirstAttempt ? inp.points : inp.points * 0.5;
+            rec.lockedItems[inp.id] = { status: 'correct', earned: pts };
+            lockedTotal += pts;
+          } else {
+            wrongCount++;
+            if (!isFirstAttempt) rec.lockedItems[inp.id] = { status: 'wrong', earned: 0 };
+          }
+        });
+        earnedThisCheck = lockedTotal;
+        allCorrect = wrongCount === 0;
+        if (allCorrect) {
+          rec.status = 'completed';
+          rec.isCorrect = true;
+          feedbackMsg = 'Đỉnh cao! Em đã chinh phục hoàn toàn thử thách cuối cùng.';
+        } else if (isFirstAttempt) {
+          rec.status = 'hint';
+          feedbackMsg = `Còn ${wrongCount} mục chưa chính xác. Các mục đúng đã được khóa giữ điểm, em hãy sửa lại các mục đánh dấu cam!`;
+        } else {
+          rec.status = 'completed';
+          rec.isCorrect = false;
+          feedbackMsg = 'Đã hoàn thành 2 lượt. Xem đáp án chuẩn và lời giải thích chi tiết bên dưới nhé!';
+        }
+      }
+
+      else if (q.type === 'fill') {
+        const userVal = normalizeChemInput(rec.draft.value);
+        if (!userVal) {
+          rec.attempts--;
+          showToast('Em hãy chọn mảnh ghép hoặc nhập đáp án vào ô trống!');
+          return;
+        }
+        const ok = userVal === normalizeChemInput(q.answer);
+        if (ok) {
+          earnedThisCheck = isFirstAttempt ? q.maxPoints : q.maxPoints * 0.5;
+          rec.status = 'completed';
+          rec.isCorrect = true;
+          allCorrect = true;
+          feedbackMsg = isFirstAttempt ? 'Chính xác tuyệt đối!' : 'Đúng rồi! Em đã sửa rất tốt.';
+        } else if (isFirstAttempt) {
+          rec.status = 'hint';
+          feedbackMsg = 'Chưa chính xác. Hãy xem gợi ý và chọn lại mảnh ghép nhé!';
+        } else {
+          earnedThisCheck = 0;
+          rec.status = 'completed';
+          rec.isCorrect = false;
+          feedbackMsg = `Chưa đúng. Đáp án chính xác là: ${q.answer}`;
+        }
+      }
+
+      else if (q.type === 'tf') {
+        if (rec.draft.value === null || rec.draft.value === undefined) {
+          rec.attempts--;
+          showToast('Em hãy chọn ĐÚNG hoặc SAI trước khi kiểm tra!');
+          return;
+        }
+        const ok = rec.draft.value === q.answer;
+        if (ok) {
+          earnedThisCheck = isFirstAttempt ? q.maxPoints : q.maxPoints * 0.5;
+          rec.status = 'completed';
+          rec.isCorrect = true;
+          allCorrect = true;
+          feedbackMsg = isFirstAttempt ? 'Nhận định chính xác!' : 'Đúng rồi! Em đã điều chỉnh rất tốt.';
+        } else if (isFirstAttempt) {
+          rec.status = 'hint';
+          feedbackMsg = 'Nhận định chưa chính xác. Hãy đọc gợi ý rồi chọn lại!';
+        } else {
+          earnedThisCheck = 0;
+          rec.status = 'completed';
+          rec.isCorrect = false;
+          feedbackMsg = `Đáp án đúng là: ${q.answer ? 'ĐÚNG' : 'SAI'}.`;
+        }
+      }
+
+      else if (q.type === 'multi') {
+        const selected = rec.draft.selected || [];
+        if (selected.length === 0) {
+          rec.attempts--;
+          showToast('Em hãy chọn ít nhất một phương án!');
+          return;
+        }
+        const sortedSel = [...selected].sort().join(',');
+        const sortedAns = [...q.correctIds].sort().join(',');
+        const ok = sortedSel === sortedAns;
+        if (ok) {
+          earnedThisCheck = isFirstAttempt ? q.maxPoints : q.maxPoints * 0.5;
+          rec.status = 'completed';
+          rec.isCorrect = true;
+          allCorrect = true;
+          feedbackMsg = 'Chính xác! Em đã chọn đủ và đúng tất cả bằng chứng.';
+        } else if (isFirstAttempt) {
+          rec.status = 'hint';
+          feedbackMsg = 'Chưa chính xác (có thể thiếu phương án đúng hoặc chọn nhầm phương án sai). Hãy xem gợi ý!';
+        } else {
+          earnedThisCheck = 0;
+          rec.status = 'completed';
+          rec.isCorrect = false;
+          feedbackMsg = `Các phương án đúng là: ${q.correctIds.join(', ')}.`;
+        }
+      }
+
+      else if (q.type === 'group_duplicate') {
+        const groups = rec.draft.groups || {};
+        const countVal = String(rec.draft.count ?? '').trim();
+        if (!countVal) {
+          rec.attempts--;
+          showToast('Em hãy điền số lượng chất khác nhau trước khi kiểm tra!');
+          return;
+        }
+        const gAB = groups.A === groups.B && groups.A !== groups.C && groups.A !== groups.D;
+        const gDE = groups.D === groups.E && groups.D !== groups.C && groups.D !== groups.A;
+        const gC = groups.C !== groups.A && groups.C !== groups.B && groups.C !== groups.D && groups.C !== groups.E;
+        const cntOk = countVal === String(q.correctCount);
+
+        let lockedTotal = 0;
+        const checks = [
+          { key: 'gAB', ok: gAB, pts: 1 },
+          { key: 'gDE', ok: gDE, pts: 1 },
+          { key: 'gC', ok: gC, pts: 1 },
+          { key: 'cnt', ok: cntOk, pts: 1 }
+        ];
+        let wrongCount = 0;
+        checks.forEach(ch => {
+          if (rec.lockedItems[ch.key]?.status === 'correct') {
+            lockedTotal += rec.lockedItems[ch.key].earned;
+            return;
+          }
+          if (ch.ok) {
+            const pts = isFirstAttempt ? ch.pts : ch.pts * 0.5;
+            rec.lockedItems[ch.key] = { status: 'correct', earned: pts };
+            lockedTotal += pts;
+          } else {
+            wrongCount++;
+            if (!isFirstAttempt) rec.lockedItems[ch.key] = { status: 'wrong', earned: 0 };
+          }
+        });
+        earnedThisCheck = lockedTotal;
+        allCorrect = wrongCount === 0;
+        if (allCorrect) {
+          rec.status = 'completed';
+          rec.isCorrect = true;
+          feedbackMsg = 'Rất tinh mắt! Em đã phát hiện chính xác các công thức trùng nhau.';
+        } else if (isFirstAttempt) {
+          rec.status = 'hint';
+          feedbackMsg = `Em đạt ${4 - wrongCount}/4 tiêu chí. Hãy đọc gợi ý để ghép lại các thẻ trùng và kiểm tra số chất khác nhau!`;
+        } else {
+          rec.status = 'completed';
+          rec.isCorrect = false;
+          feedbackMsg = 'Đã hoàn thành 2 lượt. Xem đáp án chuẩn bên dưới nhé!';
+        }
+      }
+
+      if (!AppState.retryMode) {
+        rec.earned = Math.round(earnedThisCheck * 1000) / 1000;
+        recalcPlayerTotals(player);
+      }
+
+      rec.feedback = {
+        type: allCorrect ? 'correct' : (isFirstAttempt ? 'hint' : 'wrong'),
+        message: feedbackMsg
+      };
+
+      if (allCorrect) SoundFX.correct();
+      else SoundFX.wrong();
+
+      saveToStorage();
+      render();
+    }
+
+    function nextQuestion() {
+      SoundFX.click();
+      AppState.selectedLeftMatch = null;
+      AppState.selectedCardId = null;
+      AppState.showFillPalette = false;
+
+      if (AppState.retryMode) {
+        if (AppState.retryIndex < AppState.retryQueue.length - 1) {
+          AppState.retryIndex++;
+        } else {
+          AppState.retryMode = false;
+          AppState.screen = 'summary';
+          SoundFX.fanfare();
+        }
+        render();
+        return;
+      }
+
+      const player = getCurrentPlayer();
+      const total = player.questionOrder.length;
+      const completedCount = player.questionOrder.filter(id => player.records[id]?.status === 'completed').length;
+
+      if (completedCount === total) {
+        player.completed = true;
+        AppState.screen = 'summary';
+        SoundFX.fanfare();
+        sendResultToGoogleSheet(player);
+      } else {
+        let nextIdx = (player.currentIndex + 1) % total;
+        let safety = 0;
+        while (player.records[player.questionOrder[nextIdx]]?.status === 'completed' && safety < total) {
+          nextIdx = (nextIdx + 1) % total;
+          safety++;
+        }
+        player.currentIndex = nextIdx;
+      }
+      saveToStorage();
+      render();
+    }
+
+    function sendResultToGoogleSheet(player) {
+      if (!GOOGLE_SHEET_URL || GOOGLE_SHEET_URL.trim() === '') return;
+      const payload = {
+        name: player.name,
+        score: formatScore(player.score),
+        firstTry: player.firstTryCount,
+        secondTry: player.secondTryCount,
+        wrong: player.wrongCount,
+        elapsedSeconds: player.elapsedSeconds,
+        rank: getRankInfo(player.score).label
+      };
+      fetch(GOOGLE_SHEET_URL.trim(), {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      }).then(() => {
+        showToast('Đã gửi kết quả về Google Sheet của cô!', 'success');
+      }).catch(() => {
+        showToast('Chưa gửi được kết quả về Google Sheet (em vẫn xem được điểm).');
+      });
+    }
+
+    function startRetryWrong() {
+      const player = getCurrentPlayer();
+      const wrongIds = player.questionOrder.filter(qId => {
+        const r = player.records[qId];
+        return r && r.earned < r.maxPoints - 1e-6;
+      });
+      if (wrongIds.length === 0) {
+        showToast('Em đã làm đúng tuyệt đối tất cả các câu hỏi!', 'success');
+        return;
+      }
+      SoundFX.click();
+      AppState.retryMode = true;
+      AppState.retryQueue = wrongIds;
+      AppState.retryIndex = 0;
+      // Tạo draft tạm không ảnh hưởng điểm thật
+      AppState.screen = 'play';
+      render();
+    }
+
+    function exportCSV() {
+      const rows = [['Ten/Doi', 'Tong_Diem', 'Dung_Lan_Dau', 'Dung_Sau_Goi_Y', 'Chua_Chinh_Xac', 'Thoi_Gian_Giay', 'Xep_Hang']];
+      AppState.players.forEach(p => {
+        rows.push([
+          `"${p.name.replace(/"/g, '""')}"`,
+          formatScore(p.score),
+          p.firstTryCount,
+          p.secondTryCount,
+          p.wrongCount,
+          p.elapsedSeconds,
+          `"${getRankInfo(p.score).label}"`
+        ]);
+      });
+      const csvContent = '\uFEFF' + rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ket_qua_hoa_huu_co_9.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã xuất file CSV kết quả!', 'success');
+    }
+
+    // =========================================================================
+    // 6. HÀM RENDER CÁC MÀN HÌNH
+    // =========================================================================
+    function render() {
+      const app = document.getElementById('app');
+      if (AppState.screen === 'start') {
+        app.innerHTML = renderStartScreen();
+      } else if (AppState.screen === 'play') {
+        app.innerHTML = renderPlayScreen();
+      } else if (AppState.screen === 'summary') {
+        app.innerHTML = renderSummaryScreen();
+      } else if (AppState.screen === 'leaderboard') {
+        app.innerHTML = renderLeaderboardScreen();
+      }
+    }
+
+    function renderStartScreen() {
+      const hasSaved = AppState.players.length > 0;
+      return `
+        <div class="flex-1 flex items-center justify-center p-3 sm:p-6">
+          <div class="w-full max-w-5xl bg-white/95 rounded-[2rem] shadow-xl border-4 border-amber-200 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+            <!-- Cột trái: Tiêu đề & Minh họa -->
+            <div class="lg:col-span-5 bg-gradient-to-br from-[#A8DFB0] via-[#A9D8F5] to-[#FFE29A] p-6 sm:p-8 flex flex-col justify-between gap-6">
+              <div class="space-y-3">
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/85 text-xs font-extrabold text-slate-800 shadow-sm">
+                  KHTN 9 • Hóa học • Kết nối tri thức
+                </div>
+                <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
+                  GIẢI MÃ CTPT, CTCT<br/>
+                  <span class="text-emerald-900">HỢP CHẤT HỮU CƠ</span>
+                </h1>
+                <p class="text-base sm:text-lg font-semibold text-slate-800">
+                  Chủ đề: Luyện tập viết công thức cấu tạo hợp chất hữu cơ từ <span class="chem-formula font-extrabold">C1</span> đến <span class="chem-formula font-extrabold">C4</span>
+                </p>
+                <div class="inline-block mt-1 px-3 py-1 rounded-xl bg-amber-100/95 border border-amber-400 text-sm sm:text-base font-extrabold text-amber-950">
+                  GV phụ trách: Cô Phương
+                </div>
+              </div>
+
+              <!-- Minh họa phân tử SVG -->
+              <div class="flex justify-center py-2">
+                <svg viewBox="0 0 260 120" class="w-56 sm:w-64 drop-shadow-md" xmlns="http://www.w3.org/2000/svg">
+                  <line x1="65" y1="60" x2="125" y2="35" stroke="#1E293B" stroke-width="4"/>
+                  <line x1="125" y1="35" x2="185" y2="60" stroke="#1E293B" stroke-width="4"/>
+                  <line x1="125" y1="35" x2="125" y2="92" stroke="#1E293B" stroke-width="4"/>
+                  <circle cx="65" cy="60" r="20" fill="#FFFFFF" stroke="#1E293B" stroke-width="3"/>
+                  <text x="65" y="66" text-anchor="middle" font-size="16" font-weight="800" fill="#1E293B">CH<tspan dy="4" font-size="11">3</tspan></text>
+                  <circle cx="125" cy="35" r="21" fill="#1E293B"/>
+                  <text x="125" y="41" text-anchor="middle" font-size="16" font-weight="800" fill="#FFE29A">CH</text>
+                  <circle cx="185" cy="60" r="20" fill="#FFFFFF" stroke="#1E293B" stroke-width="3"/>
+                  <text x="185" y="66" text-anchor="middle" font-size="16" font-weight="800" fill="#1E293B">CH<tspan dy="4" font-size="11">3</tspan></text>
+                  <circle cx="125" cy="92" r="20" fill="#F7B9D0" stroke="#BE185D" stroke-width="3"/>
+                  <text x="125" y="98" text-anchor="middle" font-size="16" font-weight="800" fill="#831843">OH</text>
+                </svg>
+              </div>
+
+              <div class="flex flex-wrap gap-2">
+                <button onclick="openGuide()" class="lab-btn px-3.5 py-2 rounded-xl bg-white/90 text-slate-900 font-bold text-xs sm:text-sm border border-slate-300">Hướng dẫn</button>
+                <button onclick="openHandbook()" class="lab-btn px-3.5 py-2 rounded-xl bg-white/90 text-slate-900 font-bold text-xs sm:text-sm border border-slate-300">Ôn nhanh kiến thức</button>
+                <button onclick="AppState.soundEnabled = !AppState.soundEnabled; SoundFX.enabled = AppState.soundEnabled; saveToStorage(); render();" class="lab-btn px-3.5 py-2 rounded-xl bg-white/90 text-slate-900 font-bold text-xs sm:text-sm border border-slate-300">
+                  Âm thanh: ${AppState.soundEnabled ? 'BẬT' : 'TẮT'}
+                </button>
+                <button onclick="AppState.timerEnabled = !AppState.timerEnabled; saveToStorage(); render();" class="lab-btn px-3.5 py-2 rounded-xl bg-white/90 text-slate-900 font-bold text-xs sm:text-sm border border-slate-300">
+                  Đồng hồ: ${AppState.timerEnabled ? 'BẬT' : 'TẮT'}
+                </button>
+              </div>
+            </div>
+
+            <!-- Cột phải: Thiết lập người chơi -->
+            <div class="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
+              <div class="space-y-5">
+                <div>
+                  <label class="block text-sm font-extrabold uppercase tracking-wider text-slate-700 mb-2">1. Chọn chế độ chơi</label>
+                  <div class="grid grid-cols-2 gap-3">
+                    <button onclick="AppState.mode='single'; render();" class="lab-btn p-3.5 rounded-2xl border-2 font-extrabold text-sm sm:text-base ${AppState.mode==='single' ? 'bg-[#A8DFB0] border-emerald-600 text-emerald-950' : 'bg-slate-50 border-slate-200 text-slate-700'}">
+                      Cá nhân
+                    </button>
+                    <button onclick="AppState.mode='team'; render();" class="lab-btn p-3.5 rounded-2xl border-2 font-extrabold text-sm sm:text-base ${AppState.mode==='team' ? 'bg-[#A9D8F5] border-sky-600 text-sky-950' : 'bg-slate-50 border-slate-200 text-slate-700'}">
+                      Thi đua theo đội (2–6 đội)
+                    </button>
+                  </div>
+                </div>
+
+                ${AppState.mode === 'single' ? `
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                      <label class="block text-sm font-extrabold uppercase tracking-wider text-slate-700 mb-2">2. Họ và tên học sinh <span class="text-rose-600">*</span></label>
+                      <input type="text" required value="${escapeHTML(AppState.singleName)}" oninput="AppState.singleName = this.value" placeholder="Ví dụ: Nguyễn Văn An" class="w-full px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none text-base font-bold bg-amber-50/40" />
+                    </div>
+                    <div>
+                      <label class="block text-sm font-extrabold uppercase tracking-wider text-slate-700 mb-2">3. Lớp <span class="text-rose-600">*</span></label>
+                      <input type="text" required value="${escapeHTML(AppState.singleClass)}" oninput="AppState.singleClass = this.value" placeholder="Ví dụ: 9A1" class="w-full px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none text-base font-bold bg-amber-50/40" />
+                    </div>
+                  </div>
+                ` : `
+                  <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                      <label class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Số lượng đội</label>
+                      <select onchange="AppState.teamCount = Number(this.value); render();" class="px-3 py-2 rounded-xl border-2 border-slate-300 font-bold bg-amber-50">
+                        ${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${AppState.teamCount===n ? 'selected' : ''}>${n} đội</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      ${Array.from({ length: AppState.teamCount }).map((_, idx) => `
+                        <input type="text" value="${escapeHTML(AppState.teamNames[idx] || `Đội ${idx + 1}`)}" oninput="AppState.teamNames[${idx}] = this.value" class="px-3 py-2.5 rounded-xl border-2 font-bold text-sm" style="background:${TEAM_COLORS[idx].bg}55; border-color:${TEAM_COLORS[idx].border}" />
+                      `).join('')}
+                    </div>
+                  </div>
+                `}
+
+                <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+                  <div class="text-xs font-extrabold uppercase tracking-wider text-amber-900 mb-2">Cấu trúc 6 chặng (100 điểm)</div>
+                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-bold text-slate-800">
+                    ${STAGE_INFO.map(s => `
+                      <div class="px-2.5 py-1.5 rounded-lg border border-black/10" style="background:${s.color}">
+                        ${s.short}: ${s.maxPoints}đ
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-3">
+                <button onclick="startNewSession()" class="lab-btn flex-1 py-4 px-6 rounded-2xl bg-slate-900 text-[#FFE29A] font-extrabold text-lg shadow-lg">
+                  BẮT ĐẦU
+                </button>
+                ${hasSaved ? `
+                  <button onclick="resumeSavedSession()" class="lab-btn py-4 px-5 rounded-2xl bg-emerald-600 text-white font-extrabold text-base shadow">
+                    Tiếp tục bài cũ
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPlayScreen() {
+      const player = getCurrentPlayer();
+      const q = getCurrentQuestion();
+      const rec = getQuestionRecord(q);
+      const stInfo = STAGE_INFO.find(s => s.num === q.stage) || STAGE_INFO[0];
+      const completedCount = player.questionOrder.filter(id => player.records[id]?.status === 'completed').length;
+      const branchedList = extractBranchedFormulas((q.prompt || '') + ' ' + (q.statement || '') + ' ' + (q.options ? q.options.map(o => o.text).join(' ') : '') + ' ' + (q.cards ? q.cards.map(c => c.text).join(' ') : ''));
+
+      return `
+        <div class="flex-1 flex flex-col max-w-6xl w-full mx-auto p-2.5 sm:p-4 gap-3">
+          <!-- Thanh trạng thái trên cùng -->
+          <header class="bg-white/95 rounded-2xl shadow-sm border-2 border-amber-200 p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2 no-print">
+            <div class="flex items-center gap-2">
+              <button onclick="AppState.screen='start'; render();" class="lab-btn px-2.5 py-1.5 rounded-xl bg-amber-100 text-amber-950 font-extrabold text-xs border border-amber-300">
+                Trang chủ
+              </button>
+              <div class="px-2.5 py-1 rounded-xl font-extrabold text-xs sm:text-sm border" style="background:${TEAM_COLORS[player.colorIndex].bg}; border-color:${TEAM_COLORS[player.colorIndex].border}; color:${TEAM_COLORS[player.colorIndex].text}">
+                ${escapeHTML(player.name)}
+              </div>
+              ${AppState.players.length > 1 ? `
+                <button onclick="AppState.screen='leaderboard'; render();" class="lab-btn px-2.5 py-1.5 rounded-xl bg-sky-100 text-sky-900 font-bold text-xs border border-sky-300">Đổi đội</button>
+              ` : ''}
+            </div>
+
+            <!-- Thanh chọn tự do 6 chặng -->
+            <div class="w-full lg:w-auto flex items-center gap-1.5 overflow-x-auto bg-amber-50/90 px-2.5 py-1.5 rounded-2xl border border-amber-200 order-3 lg:order-2">
+              ${[1, 2, 3, 4, 5, 6].map(st => {
+                const isCurrent = q.stage === st;
+                const playerRecs = getCurrentPlayer().records;
+                const stageQs = QUESTION_BANK.filter(item => item.stage === st);
+                const doneInStage = stageQs.filter(item => playerRecs[item.id]?.status === 'completed').length;
+                const isDone = !AppState.retryMode && doneInStage === stageQs.length;
+                return `
+                  <button
+                    onclick="jumpToStage(${st})"
+                    ${AppState.retryMode ? 'disabled' : ''}
+                    title="Chuyển nhanh đến Chặng ${st} (${doneInStage}/${stageQs.length} nhiệm vụ)"
+                    class="lab-btn shrink-0 px-2.5 py-1 rounded-xl text-xs font-extrabold transition-all ${
+                      isCurrent ? 'bg-slate-900 text-amber-300 shadow scale-105' :
+                      isDone ? 'bg-[#A8DFB0] text-emerald-950 border border-emerald-500' : 'bg-white text-slate-700 border border-slate-300 hover:bg-amber-100'
+                    }">
+                    Chặng ${st} <span class="opacity-80">(${doneInStage}/${stageQs.length})</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="flex items-center gap-2 order-2 lg:order-3">
+              <div class="px-3 py-1 rounded-xl bg-emerald-100 border border-emerald-400 text-emerald-950 font-extrabold text-xs sm:text-sm">
+                ${formatScore(player.score)}/100đ
+              </div>
+              <div class="px-2.5 py-1 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 font-bold text-xs">
+                Lượt còn: ${Math.max(0, 2 - rec.attempts)}
+              </div>
+              ${AppState.timerEnabled && !AppState.retryMode ? `
+                <div id="live-timer" class="px-2.5 py-1 rounded-xl bg-amber-100 border border-amber-300 text-amber-950 font-mono font-extrabold text-xs">
+                  ${formatTime(player.elapsedSeconds)}
+                </div>
+              ` : ''}
+              <button onclick="openHandbook()" class="lab-btn px-2.5 py-1.5 rounded-xl bg-purple-100 text-purple-950 font-extrabold text-xs border border-purple-300">Sổ tay</button>
+            </div>
+          </header>
+
+          <!-- Khung nhiệm vụ chính -->
+          <main class="flex-1 bg-white/95 rounded-3xl shadow-md border-2 border-amber-200 p-4 sm:p-6 flex flex-col gap-4">
+            <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-amber-100">
+              <div>
+                <div class="inline-block px-3 py-1 rounded-full text-xs font-extrabold mb-1.5 border border-black/10" style="background:${stInfo.color}">
+                  ${escapeHTML(q.stageName)} • Tối đa ${formatScore(q.maxPoints)}đ
+                </div>
+                <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900">
+                  ${AppState.retryMode ? '[LUYỆN LẠI] ' : ''}${escapeHTML(q.title)}
+                </h2>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-600">Tiến độ: ${completedCount}/${player.questionOrder.length} câu</span>
+                ${branchedList.length > 0 ? `
+                  <button onclick="openBranchModal('${branchedList[0]}')" class="lab-btn px-3 py-1.5 rounded-xl bg-sky-100 text-sky-900 font-extrabold text-xs border border-sky-400">
+                    Xem cấu tạo mạch nhánh
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
+            ${q.introNote ? `<div class="p-3 rounded-2xl bg-purple-50 border border-purple-200 text-sm font-semibold text-purple-950">${escapeHTML(q.introNote)}</div>` : ''}
+
+            <!-- Nội dung tương tác theo từng loại câu hỏi -->
+            <div class="flex-1 space-y-4">
+              ${renderQuestionBody(q, rec, player)}
+            </div>
+
+            <!-- Phản hồi / Gợi ý / Lời giải thích -->
+            ${rec.feedback ? `
+              <div class="p-4 rounded-2xl border-2 ${rec.feedback.type === 'correct' ? 'correct-glow bg-emerald-50 border-emerald-500 text-emerald-950' : rec.feedback.type === 'hint' ? 'wrong-shake bg-orange-50 border-orange-500 text-orange-950' : 'bg-rose-50 border-rose-400 text-rose-950'}">
+                <div class="font-extrabold text-base mb-1">${escapeHTML(rec.feedback.message)}</div>
+                ${rec.status === 'hint' && q.hint ? `<div class="text-sm font-semibold mt-1"><strong>Gợi ý:</strong> ${formatChemHTML(q.hint)}</div>` : ''}
+                ${rec.status === 'completed' ? `
+                  <div class="text-sm font-medium mt-2 pt-2 border-t border-black/10">
+                    <strong>Giải thích:</strong><br/>${formatChemHTML(q.explanation || '')}
+                  </div>
+                  ${q.noteAfter ? `<div class="text-xs font-bold mt-2 text-slate-700">${formatChemHTML(q.noteAfter)}</div>` : ''}
+                  ${q.specialCompare ? `
+                    <div class="mt-3 p-3 rounded-xl bg-white/90 border border-emerald-300">
+                      <div class="text-xs font-extrabold text-emerald-900 mb-2">${formatChemHTML(q.specialCompare.title)}</div>
+                      <div class="flex flex-wrap gap-2">
+                        ${q.specialCompare.formulas.map(f => `<span class="px-3 py-1.5 rounded-xl bg-emerald-100 font-extrabold text-base border border-emerald-300">${formatChemHTML(f)}</span>`).join('')}
+                      </div>
+                    </div>
+                  ` : ''}
+                ` : ''}
+              </div>
+            ` : ''}
+
+            <!-- Thanh nút hành động -->
+            <div class="pt-3 border-t border-amber-100 flex flex-wrap items-center justify-between gap-2 no-print">
+              <div class="flex items-center gap-2">
+                ${rec.status !== 'completed' ? `
+                  <button onclick="resetCurrentDraft()" class="lab-btn px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 font-bold text-sm border border-slate-300">
+                    Làm lại thao tác
+                  </button>
+                ` : ''}
+              </div>
+              <div class="flex items-center gap-2">
+                ${rec.status !== 'completed' ? `
+                  <button onclick="checkCurrentQuestion()" class="lab-btn px-6 py-2.5 rounded-xl bg-slate-900 text-[#FFE29A] font-extrabold text-sm sm:text-base shadow">
+                    Kiểm tra đáp án
+                  </button>
+                ` : `
+                  <button onclick="nextQuestion()" class="lab-btn px-6 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-sm sm:text-base shadow">
+                    ${completedCount === player.questionOrder.length && !AppState.retryMode ? 'Xem tổng kết' : 'Tiếp theo →'}
+                  </button>
+                `}
+              </div>
+            </div>
+          </main>
+        </div>
+      `;
+    }
+
+    function renderQuestionBody(q, rec, player) {
+      if (q.type === 'match') {
+        const rightOrder = player.shuffledOptions[q.id] || q.pairs.map(p => ({ id: p.id, text: p.right }));
+        const matches = rec.draft.matches || {};
+        return `
+          <p class="text-base sm:text-lg font-bold text-slate-800">${formatChemHTML(q.prompt)}</p>
+          <p class="text-xs font-semibold text-slate-600">Chạm một thẻ ở Cột A, sau đó chạm thẻ tương ứng ở Cột B để nối.</p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-2.5">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Cột A (Công thức phân tử)</div>
+              ${q.pairs.map(p => {
+                const isLocked = rec.lockedItems[p.id]?.status === 'correct';
+                const isSelected = AppState.selectedLeftMatch === p.id;
+                const matchedRightId = matches[p.id];
+                const matchedRightObj = rightOrder.find(r => r.id === matchedRightId);
+                return `
+                  <button
+                    onclick="if('${isLocked ? '1' : '0'}'==='0'){ AppState.selectedLeftMatch='${p.id}'; SoundFX.click(); render(); }"
+                    class="lab-card w-full p-3.5 rounded-2xl border-2 text-left flex items-center justify-between gap-2 ${
+                      isLocked ? 'bg-emerald-100 border-emerald-500' :
+                      rec.lockedItems[p.id]?.status === 'wrong' ? 'bg-orange-100 border-orange-500' :
+                      isSelected ? 'bg-[#FFE29A] border-amber-600 ring-2 ring-amber-400' : 'bg-slate-50 border-slate-300'
+                    }">
+                    <span class="text-lg font-extrabold">${formatChemHTML(p.left)}</span>
+                    <span class="text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg bg-white border border-slate-200">
+                      ${matchedRightObj ? `→ ${formatChemHTML(matchedRightObj.text)}` : 'Chưa nối'}
+                    </span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <div class="space-y-2.5">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Cột B (Công thức cấu tạo)</div>
+              ${rightOrder.map(r => {
+                const usedByLeft = Object.keys(matches).find(lid => matches[lid] === r.id);
+                const isLocked = usedByLeft && rec.lockedItems[usedByLeft]?.status === 'correct';
+                return `
+                  <button
+                    onclick="selectRightMatch('${q.id}', '${r.id}')"
+                    class="lab-card w-full p-3.5 rounded-2xl border-2 text-left font-extrabold text-base sm:text-lg ${
+                      isLocked ? 'bg-emerald-100 border-emerald-500' :
+                      usedByLeft ? 'bg-sky-100 border-sky-400' : 'bg-white border-slate-300'
+                    }">
+                    ${formatChemHTML(r.text)}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      if (q.type === 'classify' || q.type === 'classify_and_count') {
+        const cardOrderIds = player.shuffledOptions[q.id] || q.cards.map(c => c.id);
+        const orderedCards = cardOrderIds.map(id => q.cards.find(c => c.id === id)).filter(Boolean);
+        const placements = rec.draft.placements || {};
+        const unplaced = orderedCards.filter(c => !placements[c.id]);
+        return `
+          <p class="text-base sm:text-lg font-bold text-slate-800">${formatChemHTML(q.prompt)}</p>
+          <p class="text-xs font-semibold text-slate-600">Chạm chọn một thẻ công thức, sau đó chạm vào Vùng đích để xếp vào nhóm.</p>
+
+          <!-- Khay thẻ chưa xếp -->
+          <div class="p-3 rounded-2xl bg-amber-50 border-2 border-dashed border-amber-300 min-h-[68px]">
+            <div class="text-xs font-extrabold text-amber-900 mb-2">Thẻ chưa phân loại (${unplaced.length})</div>
+            <div class="flex flex-wrap gap-2">
+              ${unplaced.map(c => `
+                <button
+                  onclick="AppState.selectedCardId = (AppState.selectedCardId === '${c.id}' ? null : '${c.id}'); SoundFX.click(); render();"
+                  class="lab-btn px-3 py-2 rounded-xl border-2 font-extrabold text-sm sm:text-base ${AppState.selectedCardId === c.id ? 'bg-slate-900 text-[#FFE29A] border-slate-900 scale-105' : 'bg-white text-slate-900 border-slate-300'}">
+                  ${formatChemHTML(c.text)}
+                </button>
+              `).join('') || '<span class="text-xs font-bold text-emerald-700">Tất cả thẻ đã được xếp vào các vùng!</span>'}
+            </div>
+          </div>
+
+          <!-- Các vùng đích -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            ${q.zones.map(z => {
+              const inZone = orderedCards.filter(c => placements[c.id] === z.id);
+              return `
+                <div
+                  onclick="assignCardToZone('${q.id}', '${z.id}')"
+                  class="p-3 rounded-2xl border-2 min-h-[120px] cursor-pointer transition-all ${AppState.selectedCardId ? 'ring-2 ring-amber-400 border-amber-500' : 'border-black/15'}"
+                  style="background:${z.color}45">
+                  <div class="text-xs sm:text-sm font-extrabold text-slate-900 mb-2">${formatChemHTML(z.title)}</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${inZone.map(c => {
+                      const isLocked = rec.lockedItems[c.id]?.status === 'correct';
+                      const isWrong = rec.lockedItems[c.id]?.status === 'wrong' || (rec.status === 'hint' && placements[c.id] !== c.answer);
+                      return `
+                        <button
+                          onclick="event.stopPropagation(); if(!${isLocked}){ removeOrSelectPlacedCard('${q.id}', '${c.id}'); }"
+                          class="px-2.5 py-1.5 rounded-lg border-2 font-extrabold text-xs sm:text-sm ${isLocked ? 'bg-emerald-100 border-emerald-500' : isWrong ? 'bg-orange-100 border-orange-500' : 'bg-white border-slate-300'}">
+                          ${formatChemHTML(c.text)} ${isLocked ? '✓' : '×'}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          ${q.type === 'classify_and_count' ? `
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+              ${q.countInputs.map(inp => {
+                const isLocked = rec.lockedItems[inp.id]?.status === 'correct';
+                const isWrong = rec.lockedItems[inp.id]?.status === 'wrong';
+                return `
+                  <div class="p-3 rounded-2xl border-2 ${isLocked ? 'bg-emerald-50 border-emerald-400' : isWrong ? 'bg-orange-50 border-orange-400' : 'bg-slate-50 border-slate-200'}">
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1.5">${formatChemHTML(inp.label)}</label>
+                    <input
+                      type="number" min="0" max="20"
+                      ${isLocked || rec.status === 'completed' ? 'disabled' : ''}
+                      value="${escapeHTML(rec.draft.counts[inp.id] ?? '')}"
+                      oninput="getQuestionRecord(getCurrentQuestion()).draft.counts['${inp.id}'] = this.value"
+                      class="w-full px-3 py-2 rounded-xl border-2 border-slate-300 font-extrabold text-lg text-center bg-white" />
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+        `;
+      }
+
+      if (q.type === 'fill') {
+        const pieces = player.shuffledOptions[q.id] || q.pieces;
+        return `
+          <p class="text-base sm:text-lg font-bold text-slate-800">${formatChemHTML(q.prompt)}</p>
+          <div class="p-5 sm:p-6 rounded-3xl bg-amber-50 border-2 border-amber-200 flex flex-wrap items-center justify-center gap-2 text-2xl sm:text-3xl font-extrabold">
+            <span>${formatChemHTML(q.prefix)}</span>
+            <input
+              type="text"
+              ${rec.status === 'completed' ? 'disabled' : ''}
+              value="${escapeHTML(rec.draft.value)}"
+              oninput="getQuestionRecord(getCurrentQuestion()).draft.value = this.value"
+              placeholder="?"
+              class="w-24 sm:w-28 px-2 py-1.5 text-center rounded-xl border-4 border-dashed ${rec.status==='completed' && rec.isCorrect ? 'border-emerald-500 bg-emerald-100' : 'border-slate-500 bg-white'} text-xl sm:text-2xl font-extrabold"
+            />
+            <span>${formatChemHTML(q.suffix)}</span>
+          </div>
+          <div>
+            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2">Chọn nhanh mảnh ghép:</div>
+            <div class="flex flex-wrap gap-2.5 justify-center">
+              ${pieces.map(p => `
+                <button
+                  ${rec.status === 'completed' ? 'disabled' : ''}
+                  onclick="getQuestionRecord(getCurrentQuestion()).draft.value = '${p}'; SoundFX.click(); render();"
+                  class="lab-btn min-w-[68px] px-5 py-3 rounded-2xl border-2 font-extrabold text-xl ${normalizeChemInput(rec.draft.value) === normalizeChemInput(p) ? 'bg-slate-900 text-[#FFE29A] border-slate-900' : 'bg-white text-slate-900 border-slate-300'}">
+                  ${formatChemHTML(p)}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      if (q.type === 'tf') {
+        return `
+          <div class="p-5 sm:p-6 rounded-3xl bg-amber-50 border-2 border-amber-200 text-center">
+            <div class="text-lg sm:text-2xl font-extrabold text-slate-900 leading-relaxed">${formatChemHTML(q.statement)}</div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 max-w-lg mx-auto">
+            <button
+              ${rec.status === 'completed' ? 'disabled' : ''}
+              onclick="getQuestionRecord(getCurrentQuestion()).draft.value = true; SoundFX.click(); render();"
+              class="lab-btn py-5 rounded-2xl border-4 font-extrabold text-xl ${rec.draft.value === true ? 'bg-[#A8DFB0] border-emerald-700 text-emerald-950 scale-105' : 'bg-white border-slate-300 text-slate-800'}">
+              ĐÚNG
+            </button>
+            <button
+              ${rec.status === 'completed' ? 'disabled' : ''}
+              onclick="getQuestionRecord(getCurrentQuestion()).draft.value = false; SoundFX.click(); render();"
+              class="lab-btn py-5 rounded-2xl border-4 font-extrabold text-xl ${rec.draft.value === false ? 'bg-[#F7B9D0] border-rose-700 text-rose-950 scale-105' : 'bg-white border-slate-300 text-slate-800'}">
+              SAI
+            </button>
+          </div>
+        `;
+      }
+
+      if (q.type === 'multi') {
+        const orderIds = player.shuffledOptions[q.id] || q.options.map(o => o.id);
+        const orderedOpts = orderIds.map(id => q.options.find(o => o.id === id)).filter(Boolean);
+        const selected = rec.draft.selected || [];
+        return `
+          <p class="text-base sm:text-lg font-bold text-slate-800">${formatChemHTML(q.prompt)}</p>
+          <div class="inline-block px-3 py-1 rounded-full bg-pink-100 text-pink-900 text-xs font-extrabold border border-pink-300">
+            Chọn tất cả phương án đúng
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${orderedOpts.map(opt => {
+              const isSel = selected.includes(opt.id);
+              const showRight = rec.status === 'completed' && q.correctIds.includes(opt.id);
+              return `
+                <button
+                  ${rec.status === 'completed' ? 'disabled' : ''}
+                  onclick="toggleMultiOption('${q.id}', '${opt.id}')"
+                  class="lab-card p-3.5 rounded-2xl border-2 text-left flex items-center gap-3 font-bold text-sm sm:text-base ${
+                    showRight ? 'bg-emerald-100 border-emerald-500' :
+                    isSel ? 'bg-[#FFE29A] border-amber-600' : 'bg-white border-slate-300'
+                  }">
+                  <span class="w-7 h-7 rounded-lg border-2 flex items-center justify-center shrink-0 font-extrabold text-xs ${isSel ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 border-slate-400'}">
+                    ${isSel ? '✓' : ''}
+                  </span>
+                  <span>${formatChemHTML(opt.text)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      if (q.type === 'group_duplicate') {
+        const groups = rec.draft.groups || {};
+        return `
+          <p class="text-base sm:text-lg font-bold text-slate-800">${formatChemHTML(q.prompt)}</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            ${q.cards.map(c => `
+              <div class="p-3.5 rounded-2xl bg-slate-50 border-2 border-slate-300 space-y-2">
+                <div class="text-xs font-extrabold text-slate-500">Thẻ ${c.id}</div>
+                <div class="text-base sm:text-lg font-extrabold">${formatChemHTML(c.text)}</div>
+                <div class="flex items-center gap-1.5">
+                  ${[1, 2, 3].map(g => `
+                    <button
+                      ${rec.status === 'completed' ? 'disabled' : ''}
+                      onclick="getQuestionRecord(getCurrentQuestion()).draft.groups['${c.id}'] = ${g}; SoundFX.click(); render();"
+                      class="flex-1 py-1.5 rounded-lg border font-extrabold text-xs ${groups[c.id] === g ? 'bg-slate-900 text-[#FFE29A] border-slate-900' : 'bg-white text-slate-700 border-slate-300'}">
+                      Nhóm ${g}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-200 flex flex-wrap items-center justify-center gap-3">
+            <label class="font-extrabold text-base text-slate-900">Số chất khác nhau là:</label>
+            <input
+              type="number" min="1" max="5"
+              ${rec.status === 'completed' ? 'disabled' : ''}
+              value="${escapeHTML(rec.draft.count ?? '')}"
+              oninput="getQuestionRecord(getCurrentQuestion()).draft.count = this.value"
+              class="w-20 px-3 py-2 rounded-xl border-2 border-slate-400 text-center font-extrabold text-xl bg-white" />
+          </div>
+        `;
+      }
+
+      return '';
+    }
+
+    // Các hàm tương tác nhỏ
+    function selectRightMatch(qId, rightId) {
+      const q = getCurrentQuestion();
+      const rec = getQuestionRecord(q);
+      if (rec.status === 'completed') return;
+      if (!AppState.selectedLeftMatch) {
+        showToast('Em hãy chọn một công thức ở Cột A trước!');
+        return;
+      }
+      const leftId = AppState.selectedLeftMatch;
+      if (rec.lockedItems[leftId]?.status === 'correct') return;
+      // Xóa ánh xạ cũ nếu rightId đang bị chiếm bởi thẻ chưa khóa
+      Object.keys(rec.draft.matches).forEach(lid => {
+        if (rec.draft.matches[lid] === rightId && rec.lockedItems[lid]?.status !== 'correct') {
+          delete rec.draft.matches[lid];
+        }
+      });
+      rec.draft.matches[leftId] = rightId;
+      AppState.selectedLeftMatch = null;
+      SoundFX.click();
+      saveToStorage();
+      render();
+    }
+
+    function assignCardToZone(qId, zoneId) {
+      if (!AppState.selectedCardId) return;
+      const q = getCurrentQuestion();
+      const rec = getQuestionRecord(q);
+      if (rec.status === 'completed') return;
+      rec.draft.placements[AppState.selectedCardId] = zoneId;
+      AppState.selectedCardId = null;
+      SoundFX.click();
+      saveToStorage();
+      render();
+    }
+
+    function removeOrSelectPlacedCard(qId, cardId) {
+      const q = getCurrentQuestion();
+      const rec = getQuestionRecord(q);
+      if (rec.status === 'completed') return;
+      delete rec.draft.placements[cardId];
+      AppState.selectedCardId = cardId;
+      SoundFX.click();
+      saveToStorage();
+      render();
+    }
+
+    function toggleMultiOption(qId, optId) {
+      const q = getCurrentQuestion();
+      const rec = getQuestionRecord(q);
+      if (rec.status === 'completed') return;
+      const arr = rec.draft.selected;
+      const idx = arr.indexOf(optId);
+      if (idx >= 0) arr.splice(idx, 1);
+      else arr.push(optId);
+      SoundFX.click();
+      saveToStorage();
+      render();
+    }
+
+    function renderSummaryScreen() {
+      const player = getCurrentPlayer();
+      const rank = getRankInfo(player.score);
+      const stageScores = STAGE_INFO.map(st => {
+        const qs = QUESTION_BANK.filter(q => q.stage === st.num);
+        const earned = qs.reduce((sum, q) => sum + (player.records[q.id]?.earned || 0), 0);
+        return { ...st, earned };
+      });
+      const wrongList = QUESTION_BANK.filter(q => (player.records[q.id]?.earned || 0) < q.maxPoints - 1e-6);
+
+      return `
+        <div class="flex-1 max-w-5xl w-full mx-auto p-3 sm:p-6 space-y-5">
+          <div class="bg-white rounded-3xl shadow-xl border-4 border-amber-300 p-6 sm:p-8 text-center space-y-4 print-break">
+            <div class="inline-block px-4 py-1.5 rounded-full border-2 font-extrabold text-xs sm:text-sm ${rank.badge}">
+              ${rank.label}
+            </div>
+            <h2 class="text-2xl sm:text-4xl font-extrabold text-slate-900">CHÚC MỪNG ${escapeHTML(player.name)}!</h2>
+            <div class="text-5xl sm:text-6xl font-extrabold text-emerald-700">${formatScore(player.score)}<span class="text-2xl text-slate-500"> / 100 điểm</span></div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+              <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="text-2xl font-extrabold text-emerald-800">${player.firstTryCount}</div><div class="text-xs font-bold text-slate-600">Đúng lần đầu</div></div>
+              <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200"><div class="text-2xl font-extrabold text-amber-800">${player.secondTryCount}</div><div class="text-xs font-bold text-slate-600">Đúng sau gợi ý</div></div>
+              <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200"><div class="text-2xl font-extrabold text-rose-800">${player.wrongCount}</div><div class="text-xs font-bold text-slate-600">Chưa chính xác</div></div>
+              <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200"><div class="text-2xl font-extrabold text-sky-800">${formatTime(player.elapsedSeconds)}</div><div class="text-xs font-bold text-slate-600">Thời gian làm bài</div></div>
+            </div>
+
+            <!-- Biểu đồ điểm theo 6 chặng -->
+            <div class="pt-4 text-left space-y-2">
+              <h3 class="font-extrabold text-slate-800 text-sm uppercase tracking-wider">Kết quả theo 6 chặng</h3>
+              ${stageScores.map(s => {
+                const pct = Math.min(100, Math.round((s.earned / s.maxPoints) * 100));
+                return `
+                  <div class="space-y-1">
+                    <div class="flex justify-between text-xs font-bold">
+                      <span>${s.short}: ${s.name}</span>
+                      <span>${formatScore(s.earned)} / ${s.maxPoints}đ</span>
+                    </div>
+                    <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                      <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background:${s.color}"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-2.5 pt-4 no-print">
+              <button onclick="startRetryWrong()" class="lab-btn px-5 py-2.5 rounded-xl bg-amber-500 text-white font-extrabold text-sm">Luyện lại câu sai (${wrongList.length})</button>
+              <button onclick="AppState.screen='leaderboard'; render();" class="lab-btn px-5 py-2.5 rounded-xl bg-sky-600 text-white font-extrabold text-sm">Bảng xếp hạng</button>
+              <button onclick="exportCSV()" class="lab-btn px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-sm">Xuất CSV</button>
+              <button onclick="window.print()" class="lab-btn px-5 py-2.5 rounded-xl bg-slate-700 text-white font-extrabold text-sm">In kết quả</button>
+              <button onclick="AppState.screen='start'; render();" class="lab-btn px-5 py-2.5 rounded-xl bg-slate-900 text-[#FFE29A] font-extrabold text-sm">Chơi lại từ đầu</button>
+            </div>
+          </div>
+
+          ${wrongList.length > 0 ? `
+            <div class="bg-white rounded-3xl shadow border-2 border-rose-200 p-6 space-y-3">
+              <h3 class="text-lg font-extrabold text-rose-900">Danh sách câu cần ôn tập lại (${wrongList.length})</h3>
+              ${wrongList.map(q => `
+                <div class="p-4 rounded-2xl bg-rose-50/60 border border-rose-200 space-y-1">
+                  <div class="font-extrabold text-slate-900">${escapeHTML(q.stageName)} — ${escapeHTML(q.title)} (${formatScore(player.records[q.id]?.earned || 0)}/${q.maxPoints}đ)</div>
+                  <div class="text-sm font-medium text-slate-700">${formatChemHTML(q.explanation || '')}</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderLeaderboardScreen() {
+      const sorted = [...AppState.players].sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        if (b.firstTryCount !== a.firstTryCount) return b.firstTryCount - a.firstTryCount;
+        return a.elapsedSeconds - b.elapsedSeconds;
+      });
+      return `
+        <div class="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6 space-y-4">
+          <div class="bg-white rounded-3xl shadow-xl border-4 border-sky-200 p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-2xl font-extrabold text-slate-900">BẢNG XẾP HẠNG & CHỌN ĐỘI</h2>
+              <button onclick="AppState.screen='start'; render();" class="lab-btn px-4 py-2 rounded-xl bg-amber-100 text-amber-950 font-bold text-sm">Trang chủ</button>
+            </div>
+            <div class="space-y-2.5">
+              ${sorted.map((p, rankIdx) => {
+                const realIdx = AppState.players.indexOf(p);
+                return `
+                  <div class="p-4 rounded-2xl border-2 flex flex-wrap items-center justify-between gap-3" style="background:${TEAM_COLORS[p.colorIndex].bg}55; border-color:${TEAM_COLORS[p.colorIndex].border}">
+                    <div class="flex items-center gap-3">
+                      <div class="w-9 h-9 rounded-full bg-slate-900 text-[#FFE29A] font-extrabold flex items-center justify-center">${rankIdx + 1}</div>
+                      <div>
+                        <div class="font-extrabold text-lg text-slate-900">${escapeHTML(p.name)}</div>
+                        <div class="text-xs font-bold text-slate-700">Đúng lần đầu: ${p.firstTryCount} • Thời gian: ${formatTime(p.elapsedSeconds)}</div>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                      <span class="text-2xl font-extrabold text-slate-900">${formatScore(p.score)}đ</span>
+                      <button onclick="AppState.currentPlayerIndex=${realIdx}; AppState.screen = AppState.players[${realIdx}].completed ? 'summary' : 'play'; render();" class="lab-btn px-4 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs">
+                        ${p.completed ? 'Xem báo cáo' : 'Vào thi tiếp'}
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Khởi chạy ứng dụng
+    window.addEventListener('DOMContentLoaded', () => {
+      loadFromStorage();
+      render();
+    });
+  </script>
+</body>
+</html>
